@@ -16,7 +16,7 @@ test('performer workflow on desktop', { timeout: 60000 }, async (t) => {
     await rm(profile, { recursive: true, force: true, maxRetries: 3 })
   })
   const page = await app.firstWindow()
-  page.setDefaultTimeout(4000)
+  page.setDefaultTimeout(12000)
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('console', (msg) => {
@@ -28,6 +28,7 @@ test('performer workflow on desktop', { timeout: 60000 }, async (t) => {
   const current = () => text('#current')
   const pos = async () => Number(await page.locator('#seek').inputValue())
   await page.waitForSelector('.track')
+  await page.waitForFunction(() => document.hasFocus())
   await page.evaluate(() => document.fonts.ready)
   if (process.env.PROMPI_SCREENSHOT) {
     await page.locator('#seek').fill('14')

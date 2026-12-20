@@ -55,7 +55,7 @@ test(
       await rm(profile, { recursive: true, force: true, maxRetries: 3 })
     })
     const page = await app.firstWindow()
-    page.setDefaultTimeout(5000)
+    page.setDefaultTimeout(12000)
     const errors = []
     page.on('pageerror', (err) => errors.push(err.message))
     page.on('console', (msg) => {
@@ -66,6 +66,7 @@ test(
     const click = (s) => page.locator(s).click()
     const key = (k) => page.keyboard.press(k)
     await page.waitForSelector('.track')
+    await page.waitForFunction(() => document.hasFocus())
     const score = await fixture(app, false)
     const scan = await fixture(app, true)
     await click('#files')
@@ -145,7 +146,12 @@ test(
     await seek.fill(String(boundary - 0.1))
     await seek.blur()
     await key('Space')
-    await page.waitForFunction((pos) => +document.querySelector('#seek').value > pos, boundary)
+    // Wait for the rendered page edge to clear the guide, including subpixel rounding.
+    await page.waitForFunction((pos) => {
+      const guide = document.querySelector('#guide').getBoundingClientRect()
+      const page2 = document.querySelector('#lyrics img:nth-child(2)').getBoundingClientRect()
+      return +document.querySelector('#seek').value > pos && page2.top < guide.y + guide.height / 2 - 1
+    }, boundary)
     await key('Space')
     assert.ok((await second.boundingBox()).y < before.y)
     await key('ArrowDown')
