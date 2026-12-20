@@ -1,0 +1,126 @@
+# Prompi
+
+An offline desktop teleprompter for live sets on macOS and Windows. Queue a request, change the running order, or adjust the pace while the current song keeps scrolling.
+
+![Prompi on Windows, showing an example concert set and reading guide](docs/prompi.png)
+
+## Download Prompi 0.4.0
+
+| Platform | Download |
+| --- | --- |
+| Windows x64 | [Windows setup](https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-0.4.0-Windows-x64-Setup.exe) · unsigned |
+| Mac with Apple silicon | [Mac test build · Apple silicon](https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-mac-arm64.zip) |
+| Mac with an Intel processor | [Mac test build · Intel](https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-mac-x64.zip) |
+
+### Installing on Mac
+
+1. Check **Apple menu → About This Mac**. Choose Apple silicon for an Apple M-series chip or Intel for an Intel processor.
+2. Download the matching ZIP from [Prompi Releases](https://github.com/Vodozine/Prompi/releases). Double-click to unzip, quit any running copy of Prompi and drag **Prompi** to **Applications**.
+3. Open Prompi from Applications. These test builds have no Apple Developer ID or notarization. If macOS cannot verify the developer, dismiss the alert.
+4. Only if you trust this download, open **System Settings → Privacy & Security**. Scroll to **Security**, find Prompi and choose **Open Anyway**. Authenticate and confirm **Open**. The option appears after an attempted launch and may be unavailable on managed Macs.
+
+If macOS reports malware or a damaged app, stop. See [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445). Rehearse with your display and controller before a live show.
+
+## Rehearse a show
+
+1. Open the menu beside the setlist title and choose **New setlist**. Import PDFs and UTF-8 text files together, drop them onto the window, or write a new song. Prompi displays TXT and Markdown files as plain text. Put a cue like `[Guitar solo]` on its own line to highlight it.
+2. Drag songs to reorder them. Right-click a song and choose **Play next** to move it directly after the current song. You can also focus a song and press Alt/Option with Up or Down. The timeline above the list shows relative durations. Select a segment to jump.
+3. Adjust lines per minute separately for each song. Each source line, including a blank or cue, takes the same time. Durations are estimates. Break long paragraphs into short lines for an even pace.
+4. Set text size, alignment and reading height in the type menu. Open [TV & Broadcast](#tv--broadcast) for camera prompters. **Stage mode** fills the current screen for solo use. Choose **Output** for an operator and a separate performer display.
+5. Check a remote in **Controls**. Playback stops at the end of a song. Advancing cues the next one paused so you can speak between songs.
+
+The current set, control mappings and display preferences autosave locally. Prompi reopens paused at the start of the selected song. **Export setlist** writes a portable `.prompi` file containing the running order, text and speeds. Export before switching sets and again after making changes. The original text files and previous exports stay untouched. **Restore previous set** recovers the last removal or set replacement during the same session.
+
+## PDF songs and the reading guide
+
+Each PDF becomes one setlist item. Import before the show so Prompi can prepare the pages offline. Use the **PDF** menu beside the song title to choose a view. Switching views cues the song from the beginning.
+
+- **PDF pages** keeps the layout of sheet music, chords and scans. Prompi trims blank white rows at the top and bottom and scrolls the pages as one continuous strip. Pedal steps move a fixed distance. The speed control shows steps per minute. Invert colors in the type menu for a dark stage.
+- **Editable text** lets you resize lyrics and advance by source line. Review line breaks and reading order, especially with columns. Automatic extraction requires readable text on every page. For image-only scans, enter lyrics manually or stay in page view. There is no OCR.
+
+Setlists containing PDFs use format version 2 and embed compressed page images and editable text. Keep the original PDF for printing. Password-protected PDFs need to be unlocked before import.
+
+Open the **type** menu to adjust the reading guide on both screens. Switch the fill and arrows independently, set color and opacity, or add a border with adjustable width. **Show guide** hides or restores the entire guide. **Reset guide** returns to the factory appearance.
+
+| Continuous PDF view | Guide controls |
+| --- | --- |
+| ![Scrolling across a page break](docs/pdf.png) | ![Highlight and border controls](docs/guide.png) |
+
+## TV & Broadcast
+
+Extend the desktop onto the prompter monitor. Open **TV & Broadcast** beside **Setlist** and choose the presenter display. The operator preview stays upright while the selected orientation applies to the presenter feed. With no second display active, the settings apply to the local preview and Stage Mode.
+
+Adjust the reading line near the lens, toggle the guide or center the script. Use **Message** to cue the presenter and **Blackout** to blank the feed. Switching back to **Setlist** keeps your position. Check the words from the presenter’s position through the glass. If the monitor already corrects the picture, start with **Normal**.
+
+| What the presenter sees | Start with |
+| --- | --- |
+| Readable text | Normal |
+| Left and right reversed | Mirror horizontally |
+| Top and bottom reversed | Flip vertically |
+| Picture rotated upside down | Rotate 180° |
+
+The Mirror button toggles left and right without changing the vertical flip. If the TV crops the edges, increase **Safe area** to leave up to 10% on each side. **Reset** restores Normal and zero margin. Prompi remembers these settings locally.
+
+The correction covers text, PDF pages, the reading guide and messages as a single picture. With **Output** live, only the performer's display changes. Otherwise it applies to the local reader and Stage Mode. Playback direction and pedal assignments stay the same.
+
+## Run a show backstage
+
+Extend the desktop across two monitors. Keep Prompi on the operator's monitor, open **Output** and select the performer's display. The operator screen is unavailable as a destination. The output starts immediately with the current song and position.
+
+| Backstage | Performer |
+| --- | --- |
+| ![Operator with live output](docs/operator.png) | ![Clean performer screen](docs/performer.png) |
+
+The operator keeps the setlist, transport, keyboard and pedal controls. The second screen shows the script and optional reading guide on black. Text size scales with display height. Both views follow the same script line even when text wraps differently. Mirroring affects only the performer while output is active.
+
+- **Blackout** keeps the second screen black while you cue a song or continue scrolling. **Restore lyrics** shows the current position.
+- **Output → Stop output** closes the performer window and reveals the desktop. Use blackout during breaks.
+- If the display disconnects or becomes the operator's monitor, output stops. Select the display again when ready. Output always starts off on launch.
+
+### Send a message to the performer
+
+With output live, select **Message** above the preview. Type up to 120 characters, choose a duration and press Enter or **Send**. The amber bubble appears away from the reading guide. Scrolling continues while you type.
+
+Messages last 10 seconds by default. You can also choose 5 seconds, 20 seconds or **Until cleared**. Click the active message to replace it or the adjacent **×** to clear it. Blackout and stopping output clear the message. Messages stay out of saved sets.
+
+## Keyboard and pedals
+
+| Default input | Action |
+| --- | --- |
+| Space or Enter | Play or pause |
+| Left / Right or Page Up / Page Down | Previous / next song |
+| Up / Down | Glide back / forward one line, paused or scrolling |
+| Plus / Minus | Faster / slower |
+| Home | Stop and return to the start |
+| F / Escape | Toggle stage / leave stage |
+
+See the [pedal and remote guide](docs/controllers.md) for the solo preset, USB and Bluetooth devices, and MIDI learning.
+
+## Software updates
+
+Open **Settings** beside the Prompi logo and choose **Check for updates**. The stable channel reads [Prompi releases on GitHub](https://github.com/Vodozine/Prompi/releases). Checks are manual. Prompi sends no scripts or settings to GitHub. Pause playback and stop presenter output before updating.
+
+* **Windows** — Download the update, then choose **Install and restart** when ready. Setup reuses the installation folder and shortcut choice. Prompi saves your set and reopens paused at the start of the selected song. A standalone copy saves the installer in Downloads for manual installation.
+* **macOS** — Prompi downloads the ZIP for the running app’s architecture and reveals it in Finder. Quit Prompi, unzip the download and replace Prompi in Applications. The app currently lacks Apple signing and notarization, so macOS may block it.
+
+Versions through 0.3.0 need one manual upgrade to get Settings. The updater checks the download size and SHA-256 digest supplied by GitHub. This verifies file integrity but provides no independent publisher signature. The Windows installer is unsigned.
+
+## Development
+
+Use Node.js 24 with npm on Windows or macOS. From the project root run `npm ci` and `npm start`. The first run may download the pinned Electron runtime. The install hook collects Inter, Lucide icons and their licenses from the locked dependencies. The app uses local assets and requires no account or network during a performance.
+
+- `npm test` exercises setlists, controller mappings and the update flow with local test data. It never runs an installer.
+- `npm run test:desktop` drives Electron with Playwright and a temporary profile. Set `PROMPI_CHECK_MIDI=1` to include local MIDI access. Set `PROMPI_BINARY` to the packaged executable to test that copy.
+- `PROMPI_CHECK_OUTPUT=1` adds a two-monitor check to the desktop test. It briefly fills the first available extended monitor with sample lyrics, tests blackout and simulates a disconnect inside Electron. Run this outside show time.
+- `npm run package:mac` on macOS produces separate Apple Silicon and Intel bundles. `npm run package:win` on Windows produces an x64 application directory. Outputs go to `dist`.
+- `npm run installer:win` on Windows packages the x64 app and compiles a per-user installer with Inno Setup 6.3 or later in the 6.x series. The build looks for the compiler in the standard install locations or on PATH. For a custom location, set `ISCC` to the compiler executable. The versioned setup file in `dist` includes the runtime, a Start menu entry, an optional desktop shortcut and an uninstaller. This build is unsigned.
+
+The [desktop workflow](.github/workflows/desktop.yml) runs on master branch pushes, pull requests, version tags and manual dispatch. It packages on native hosts, exercises the runner's native application and uploads ZIP artifacts. Keep the entire extracted application together. These are development artifacts without a publisher certificate or Apple notarization. Operating systems may block them or show warnings.
+
+### Stable releases
+
+For a stable release, the pushed tag must be the package version prefixed with `v`, for example `v0.4.0`. The desktop workflow runs both platform jobs, compiles Inno Setup from the tested Windows package and prepares a draft GitHub release. Review the Windows x64 setup and both Mac ZIP files before publishing the draft as the latest stable release. Leave the asset names unchanged. Drafts, prereleases, ordinary branch pushes and Actions artifacts stay outside the update channel.
+
+## License
+
+[MIT](LICENSE). The application uses [Inter](https://rsms.me/inter/), [Lucide](https://lucide.dev/) and [PDF.js](https://mozilla.github.io/pdf.js/). Their license texts ship with the generated UI assets.

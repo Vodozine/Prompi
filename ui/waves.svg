@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="160" viewBox="0 0 360 160" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#263552"/>
+      <stop offset=".6" stop-color="#4b4f9f"/>
+      <stop offset="1" stop-color="#9070d1"/>
+    </linearGradient>
+    <linearGradient id="haze" x1=".85" y1="0" x2=".95" y2=".78">
+      <stop stop-color="#caabff"/>
+      <stop offset=".28" stop-color="#8176ea"/>
+      <stop offset="1" stop-color="#303973"/>
+    </linearGradient>
+    <linearGradient id="peak" x1=".5" y1=".32" x2=".95" y2=".76">
+      <stop stop-color="#2e438c"/>
+      <stop offset=".6" stop-color="#6678fc"/>
+      <stop offset=".75" stop-color="#95c0ff"/>
+      <stop offset="1" stop-color="#1850b0"/>
+    </linearGradient>
+    <linearGradient id="blue" x1=".88" y1="0" x2=".98" y2=".94">
+      <stop stop-color="#60cbff"/>
+      <stop offset=".48" stop-color="#337bee"/>
+      <stop offset="1" stop-color="#223575"/>
+    </linearGradient>
+    <linearGradient id="front" x1=".65" y1="0" x2=".8" y2="1">
+      <stop stop-color="#337ef1"/>
+      <stop offset="1" stop-color="#182451"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H360V160H0Z"/>
+  <path fill="url(#haze)" d="M0 40C186 138 221 -22 360 26V160H0Z"/>
+  <path fill="url(#peak)" d="M0 83C161 18 213 110 360 20V160H0Z"/>
+  <path fill="url(#blue)" d="M0 94C210 192 214 42 360 48V160H0Z"/>
+  <path fill="url(#front)" d="M0 68C130 28 179 222 360 74V160H0Z"/>
+  <path fill="#1a2854" opacity=".58" d="M0 102C151 32 231 210 360 103V160H0Z"/>
+</svg>

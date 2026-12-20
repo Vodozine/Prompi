@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Prompi</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandBlue" x1="0" y1="0" x2=".25" y2="1">
+              <stop stop-color="#78d4ff" />
+              <stop offset=".52" stop-color="#278dff" />
+              <stop offset="1" stop-color="#3051de" />
+            </linearGradient>
+          </defs>
+          <rect x=".5" y=".5" width="35" height="35" rx="10" fill="url(#brandBlue)" stroke="#ffffff40" />
+          <path d="M7.5 12.5L15 18L7.5 23.5Z" fill="white" />
+          <path
+            d="M15 10H27M20 18H27M15 26H24"
+            stroke="white"
+            stroke-width="3"
+            stroke-linecap="round"
+          /></svg
+        >Prompi
+        <button
+          id="settings"
+          title="Settings"
+          aria-label="Settings"
+          data-icon="sliders-horizontal"
+        ></button>
+      </div>
+      <div class="workspaces" role="group" aria-label="Workspace">
+        <button id="setTab" aria-controls="setPanel" aria-pressed="true" data-icon="list-music">
+          Setlist
+        </button>
+        <button id="tvTab" aria-controls="broadcast" aria-pressed="false" data-icon="monitor">
+          TV &amp; Broadcast
+        </button>
+      </div>
+      <div id="setPanel">
+        <div class="sethead">
+          <div class="eyebrow">Setlist</div>
+          <div class="row">
+            <button id="title" title="Rename setlist"></button>
+            <button id="files" data-icon="ellipsis" title="Setlist options"></button>
+          </div>
+          <div id="count"></div>
+          <div id="ruler" aria-label="Set timeline"></div>
+        </div>
+        <div id="timeline" aria-label="Song timeline"></div>
+        <div class="add">
+          <button id="import" data-icon="upload" title="Import PDF or text files">Import</button>
+          <button id="add" data-icon="plus">New Song</button>
+        </div>
+        <input id="scripts" type="file" multiple accept=".txt,.md,.text,.pdf" hidden />
+        <input id="project" type="file" accept=".prompi" hidden />
+      </div>
+      <section id="broadcast" aria-label="TV &amp; Broadcast" hidden>
+        <div class="tx-card">
+          <div class="row"><strong>Presenter display</strong><span id="txState"></span></div>
+          <button id="txDisplay" popovertarget="screens" data-icon="monitor">
+            <span><strong id="txName">Choose display</strong><small id="txInfo"></small></span>
+          </button>
+          <div class="row">
+            <button id="txCue" data-icon="message-square-text" popovertarget="composer">Message</button>
+            <button id="txBlackout" data-icon="eye-off">Blackout</button>
+          </div>
+        </div>
+        <section id="glass" aria-labelledby="glassTitle">
+          <div class="row">
+            <strong id="glassTitle">Prompter glass</strong>
+            <button id="resetGlass">Reset</button>
+          </div>
+          <p id="glassTarget"></p>
+          <div id="orientations" role="group" aria-label="Orientation"></div>
+          <label for="safeArea">Safe area <output id="safePercent"></output></label>
+          <input id="safeArea" type="range" min="0" max="10" step="1" />
+          <p>Increase if the TV crops the edges.</p>
+        </section>
+        <section id="sightline" aria-label="Presenter sightline">
+          <strong>Presenter sightline</strong>
+          <label for="txHeight">Reading line <output id="txPercent"></output></label>
+          <input id="txHeight" type="range" min="15" max="70" />
+          <label>Show guide<input type="checkbox" id="txGuide" /></label>
+          <label>Center text<input type="checkbox" id="txCenter" /></label>
+        </section>
+      </section>
+    </aside>
+    <main>
+      <header>
+        <button id="collapse" data-icon="panel-left" title="Toggle setlist"></button>
+        <div class="divider"></div>
+        <span id="current"></span>
+        <button id="edit" data-icon="pencil" title="Edit song"></button>
+        <button id="pdfView" hidden></button>
+        <div class="spacer"></div>
+        <button
+          id="message"
+          title="Message performer"
+          popovertarget="composer"
+          data-icon="message-square-text"
+          hidden
+        >
+          <span id="messageLabel">Message</span>
+        </button>
+        <button id="clearMessage" data-icon="x" title="Clear performer message" hidden></button>
+        <div class="tools">
+          <div class="glass-tools">
+            <button id="mirror" data-icon="flip-horizontal-2" title="Mirror left to right"></button>
+            <button
+              id="orientation"
+              data-icon="chevron-down"
+              title="Prompter orientation and safe area"
+              aria-controls="broadcast"
+            ></button>
+          </div>
+          <button id="format" title="Text and guide settings">Aa</button>
+          <button id="controls" data-icon="keyboard" title="Keyboard and pedal controls"></button>
+        </div>
+        <div class="divider"></div>
+        <div class="output-group">
+          <button id="output" popovertarget="screens" title="Performer output"></button>
+          <button id="blackout" hidden></button>
+        </div>
+        <button id="stage" class="primary" data-icon="maximize" title="Stage mode">
+          <span>Stage Mode</span>
+        </button>
+      </header>
+      <section id="reader" aria-label="Teleprompter">
+        <div id="feed">
+          <div id="paper"><div id="lyrics"></div></div>
+          <div id="guide"></div>
+        </div>
+        <div id="empty" hidden>
+          <h2>Add your first song</h2>
+          <p>Drop PDFs or text files here or start writing.</p>
+          <button id="first" class="primary" data-icon="plus">New song</button>
+        </div>
+      </section>
+      <footer>
+        <div class="row scrub">
+          <span id="elapsed"></span>
+          <div class="progress">
+            <input id="seek" type="range" aria-label="Song position" min="0" step="any" />
+            <div id="markers" aria-hidden="true"></div>
+          </div>
+          <span id="total"></span>
+        </div>
+        <div class="transport">
+          <div id="upcoming">
+            <div class="album" data-icon="list-music"></div>
+            <div class="upnext-text">
+              <div class="eyebrow">Up Next</div>
+              <div id="following"></div>
+            </div>
+          </div>
+          <div class="row playback">
+            <button id="up" data-icon="chevron-up" title="Back one line"></button>
+            <button id="prev" data-icon="skip-back" title="Previous song"></button>
+            <button id="toggle" class="primary" title="Play"></button>
+            <button id="next" data-icon="skip-forward" title="Next song"></button>
+            <button id="down" data-icon="chevron-down" title="Forward one line"></button>
+          </div>
+          <div class="rate">
+            <button id="slower" data-icon="minus" title="Slow down"></button>
+            <button id="speed" title="Scrolling speed"></button>
+            <button id="faster" data-icon="plus" title="Speed up"></button>
+          </div>
+        </div>
+      </footer>
+    </main>
+    <div id="stagebar">
+      <button id="stagePrev" data-icon="skip-back" title="Previous song"></button>
+      <button id="stagePlay" title="Play"></button>
+      <button id="stageNext" data-icon="skip-forward" title="Next song"></button>
+      <button id="exit" data-icon="minimize">Exit stage</button>
+    </div>
+    <div id="menu" popover="auto"></div>
+    <form id="composer" popover="auto">
+      <div class="row">
+        <label for="messageText">Message to performer</label>
+        <button
+          type="button"
+          popovertarget="composer"
+          popovertargetaction="hide"
+          data-icon="x"
+          title="Close"
+        ></button>
+      </div>
+      <input
+        id="messageText"
+        type="text"
+        maxlength="120"
+        placeholder="e.g. One more chorus"
+        autocomplete="off"
+        autofocus
+        required
+      />
+      <div class="row">
+        <select id="messageDuration" aria-label="Message duration">
+          <option value="5">5 seconds</option>
+          <option value="10" selected>10 seconds</option>
+          <option value="20">20 seconds</option>
+          <option value="0">Until cleared</option>
+        </select>
+        <button id="sendMessage" class="primary" type="submit">Send</button>
+      </div>
+    </form>
+    <div id="screens" popover="auto">
+      <div class="eyebrow">Performer output</div>
+      <p id="outputHelp"></p>
+      <div id="displayList"></div>
+      <button id="stopOutput" hidden>Stop output</button>
+    </div>
+    <dialog id="preferences" aria-labelledby="settingsHeading">
+      <div class="row">
+        <h2 id="settingsHeading">Settings</h2>
+        <button id="settingsClose" data-icon="x" title="Close settings"></button>
+      </div>
+      <section class="software">
+        <div class="row">
+          <span class="update-icon"
+            ><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#download" /></svg
+          ></span>
+          <div>
+            <strong>Software updates</strong>
+            <div id="installedVersion"></div>
+          </div>
+          <span class="channel">Stable</span>
+        </div>
+        <p id="updateStatus" role="status"></p>
+        <progress id="updateProgress" max="100" hidden aria-label="Downloading update"></progress>
+        <div class="row end">
+          <button id="updateCancel" hidden>Cancel</button>
+          <button id="updateAction" class="primary">Check for updates</button>
+        </div>
+      </section>
+      <p class="update-source">
+        GitHub Releases · Vodozine/Prompi<br />Updates are manual. Pause playback and stop presenter
+        output first.
+      </p>
+    </dialog>
+    <dialog id="modal">
+      <form id="form">
+        <div class="row">
+          <h2 id="heading"></h2>
+          <button type="button" id="close" data-icon="x" title="Close"></button>
+        </div>
+        <div id="fields"></div>
+        <div class="row end"><button id="confirm" class="primary">Save</button></div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" popover="manual"></div>
+  </body>
+</html>

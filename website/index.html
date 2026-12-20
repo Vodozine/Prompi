@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050714" />
+    <meta
+      name="description"
+      content="Prompi is an open-source teleprompter for concerts and TV on Windows and macOS. Try a camera prompter with mirrored glass, rehearse with a virtual pedal and send presenter cues."
+    />
+    <title>Prompi — Live teleprompter for Windows and macOS</title>
+    <link rel="icon" href="images/logo.svg" />
+    <link rel="preload" as="image" href="images/arena.png" />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="motion.css" />
+    <script src="motion.js" defer></script>
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <svg
+      aria-hidden="true"
+      style="position: absolute; width: 0; height: 0"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <symbol id="glyph-play" viewBox="0 0 24 24">
+        <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+      </symbol>
+      <symbol id="glyph-pause" viewBox="0 0 24 24">
+        <rect x="14" y="3" width="5" height="18" rx="1" />
+        <rect x="5" y="3" width="5" height="18" rx="1" />
+      </symbol>
+      <symbol id="glyph-download" viewBox="0 0 24 24">
+        <path d="M12 15V3" />
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <path d="m7 10 5 5 5-5" />
+      </symbol>
+      <symbol id="glyph-arrow-up-right" viewBox="0 0 24 24">
+        <path d="M7 7h10v10" />
+        <path d="M7 17 17 7" />
+      </symbol>
+      <symbol id="glyph-arrow-right" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="m12 5 7 7-7 7" />
+      </symbol>
+      <symbol id="glyph-arrow-left" viewBox="0 0 24 24">
+        <path d="m12 19-7-7 7-7" />
+        <path d="M19 12H5" />
+      </symbol>
+      <symbol id="glyph-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="glyph-chevron-up" viewBox="0 0 24 24">
+        <path d="m18 15-6-6-6 6" />
+      </symbol>
+      <symbol id="glyph-plus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="M12 5v14" />
+      </symbol>
+      <symbol id="glyph-minus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+      </symbol>
+      <symbol id="glyph-maximize-2" viewBox="0 0 24 24">
+        <path d="M15 3h6v6" />
+        <path d="m21 3-7 7" />
+        <path d="m3 21 7-7" />
+        <path d="M9 21H3v-6" />
+      </symbol>
+      <symbol id="glyph-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+      <symbol id="glyph-menu" viewBox="0 0 24 24">
+        <path d="M4 5h16" />
+        <path d="M4 12h16" />
+        <path d="M4 19h16" />
+      </symbol>
+      <symbol id="glyph-skip-forward" viewBox="0 0 24 24">
+        <path d="M21 4v16" />
+        <path
+          d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"
+        />
+      </symbol>
+      <symbol id="glyph-skip-back" viewBox="0 0 24 24">
+        <path
+          d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"
+        />
+        <path d="M3 20V4" />
+      </symbol>
+
+      <symbol id="glyph-monitor" viewBox="0 0 24 24">
+        <rect width="20" height="14" x="2" y="3" rx="2" />
+        <line x1="8" x2="16" y1="21" y2="21" />
+        <line x1="12" x2="12" y1="17" y2="21" />
+      </symbol>
+      <symbol id="glyph-monitor-play" viewBox="0 0 24 24">
+        <path
+          d="M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z"
+        />
+        <path d="M12 17v4" />
+        <path d="M8 21h8" />
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+      </symbol>
+
+      <symbol id="glyph-music-2" viewBox="0 0 24 24">
+        <path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" />
+        <circle cx="9" cy="18" r="4" />
+      </symbol>
+      <symbol id="glyph-list-music" viewBox="0 0 24 24">
+        <path d="M16 5H3" />
+        <path d="M11 12H3" />
+        <path d="M11 19H3" />
+        <path d="M21 16V5" />
+        <circle cx="18" cy="16" r="3" />
+      </symbol>
+      <symbol id="glyph-file-text" viewBox="0 0 24 24">
+        <path
+          d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+        />
+        <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+        <path d="M10 9H8" />
+        <path d="M16 13H8" />
+        <path d="M16 17H8" />
+      </symbol>
+
+      <symbol id="glyph-mic-vocal" viewBox="0 0 24 24">
+        <path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12" />
+        <path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2s-2.775-3.369-1.5-4.5" />
+        <circle cx="16" cy="7" r="5" />
+      </symbol>
+      <symbol id="glyph-sliders-horizontal" viewBox="0 0 24 24">
+        <path d="M10 5H3" />
+        <path d="M12 19H3" />
+        <path d="M14 3v4" />
+        <path d="M16 17v4" />
+        <path d="M21 12h-9" />
+        <path d="M21 19h-5" />
+        <path d="M21 5h-7" />
+        <path d="M8 10v4" />
+        <path d="M8 12H3" />
+      </symbol>
+      <symbol id="glyph-folder-open" viewBox="0 0 24 24">
+        <path
+          d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+        />
+      </symbol>
+    </svg>
+    <a class="skip" href="#workflows">Skip to workflows</a>
+    <main>
+      <section id="overview">
+        <div class="venue" aria-hidden="true">
+          <div class="lights"></div>
+          <canvas id="rig"></canvas>
+        </div>
+        <header class="wrap">
+          <a class="logo" href="#overview"
+            ><img src="images/logo.svg" alt="" width="37" height="37" />Prompi</a
+          >
+          <nav id="nav" aria-label="Main">
+            <a href="#overview" aria-current="location">Overview</a>
+            <a href="#workflows">Workflows</a>
+            <a href="#broadcast">TV &amp; Broadcast</a>
+            <a href="#demo">Live demo</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <a
+            class="github pill glass"
+            href="https://github.com/Vodozine/Prompi"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .7A11.6 11.6 0 0 0 8.33 23.3c.58.1.8-.25.8-.56v-2.15c-3.25.7-3.93-1.37-3.93-1.37-.53-1.35-1.3-1.71-1.3-1.71-1.06-.72.08-.71.08-.71 1.18.08 1.8 1.2 1.8 1.2 1.04 1.8 2.73 1.28 3.4.98.1-.76.41-1.28.75-1.57-2.6-.3-5.32-1.3-5.32-5.78 0-1.28.46-2.33 1.2-3.15-.12-.29-.52-1.49.12-3.1 0 0 .98-.32 3.21 1.2a11.23 11.23 0 0 1 5.84 0c2.23-1.52 3.21-1.2 3.21-1.2.64 1.61.24 2.81.12 3.1.75.82 1.2 1.87 1.2 3.15 0 4.49-2.73 5.48-5.33 5.77.42.37.79 1.08.79 2.19v3.15c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+              />
+            </svg>
+            GitHub <i data-icon="arrow-up-right"></i>
+          </a>
+          <button
+            id="nav-toggle"
+            aria-controls="nav"
+            aria-expanded="false"
+            aria-label="Toggle navigation"
+          >
+            <i data-icon="menu"></i>
+          </button>
+        </header>
+        <div class="headline">
+          <div class="kicker">
+            <span class="wave"></span> Live teleprompter <span class="wave"></span>
+          </div>
+          <h1><span>Never miss</span> <em>a line.</em></h1>
+          <p>
+            Keep lyrics, setlists and stage cues in sync. <br />Run the show solo or with an operator
+            backstage.
+          </p>
+          <div class="actions">
+            <button class="pill primary" data-get><i data-icon="download"></i>Get Prompi</button>
+            <a class="pill glass" id="watch" href="#workflows"><i data-icon="play"></i>Watch tour</a>
+          </div>
+          <div class="availability">Free &amp; open source <span>·</span> macOS &amp; Windows</div>
+        </div>
+        <div class="hero-app">
+          <button id="hero-app" aria-label="View full-size Prompi screenshot">
+            <img
+              fetchpriority="high"
+              src="images/performance.png"
+              alt="Prompi showing Northern Lights, a Friday Night Live setlist and the next line in a blue reading guide."
+              width="1344"
+              height="831"
+            />
+            <span id="on-air" aria-hidden="true"></span>
+          </button>
+          <button id="motion-toggle" class="round" aria-label="Pause preview animation"></button>
+        </div>
+      </section>
+      <section class="wrap feature" id="workflows" aria-labelledby="tour-heading">
+        <div class="kicker">Workflow tour</div>
+        <h2 id="tour-heading">From soundcheck to <em>encore.</em></h2>
+        <div class="chapters" role="group" aria-label="Choose a workflow"></div>
+        <div class="tour">
+          <button class="shot" aria-label="Open the original app screenshot">
+            <span id="slide" aria-hidden="true"></span>
+            <span class="zoom"><i data-icon="maximize-2"></i> App screenshot</span>
+          </button>
+          <div class="story">
+            <div class="tour-copy" aria-live="polite" aria-atomic="true">
+              <div class="step"></div>
+              <h3 id="caption"></h3>
+              <p id="details"></p>
+            </div>
+            <div class="segments" aria-label="Tour steps"></div>
+            <div class="transport">
+              <button id="tour-play" class="pill glass"></button>
+              <button class="round" id="prev" aria-label="Previous step">
+                <i data-icon="arrow-left"></i>
+              </button>
+              <button class="round" id="next" aria-label="Next step">
+                <i data-icon="arrow-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="feature" id="broadcast" aria-labelledby="broadcast-title">
+        <div class="wrap studio-grid">
+          <div class="studio-copy">
+            <div class="kicker">Camera prompters</div>
+            <h2 id="broadcast-title">TV &amp; <em>Broadcast.</em></h2>
+            <p>
+              Open <strong>TV &amp; Broadcast</strong> and choose the presenter’s display on an extended
+              desktop. The operator reads upright while the camera monitor shows the flipped script.
+            </p>
+            <p>
+              Try the same line on the monitor and through the glass. This example reflects a screen
+              mounted below the lens, so <strong>Flip vertically</strong> makes the words readable.
+            </p>
+            <button id="studio-shot" aria-label="Enlarge the TV and Broadcast workspace screenshot">
+              <img
+                src="images/optics.png"
+                width="1344"
+                height="831"
+                loading="lazy"
+                alt="Prompi running an evening news script with the TV and Broadcast sidebar open and the second display live"
+              />
+              <span><i data-icon="maximize-2"></i> Operator view</span>
+            </button>
+          </div>
+          <div class="studio-console" role="group" aria-label="Interactive camera prompter">
+            <div class="studio-bar">
+              <span id="tally">Preview</span>
+              <div class="studio-views" role="group" aria-label="Preview viewpoint">
+                <button aria-pressed="false" id="monitor-view">Monitor</button>
+                <button aria-pressed="true" id="glass-view">Through glass</button>
+              </div>
+            </div>
+            <div class="studio-screen" aria-hidden="true">
+              <div id="studio-feed">
+                <div class="studio-scroll">
+                  <div>
+                    Good evening, and welcome.<br />Tonight, we begin in Reykjavík.<br />Just beyond the
+                    harbour,<br />a new island is taking shape.<br />Our team has spent the day<br />on
+                    the water with scientists.<br />Here’s what they found.<br />First, a look from the
+                    air.
+                  </div>
+                </div>
+                <div class="studio-line"></div>
+                <div id="studio-message" hidden>Camera 2</div>
+              </div>
+            </div>
+            <div class="studio-options" role="group" aria-label="Screen orientation">
+              <button aria-pressed="false">Normal</button>
+              <button aria-pressed="false">Mirror horizontally</button>
+              <button aria-pressed="true">Flip vertically</button>
+              <button aria-pressed="false">Rotate 180°</button>
+            </div>
+            <label class="studio-margin"
+              >Safe area <input id="studio-safe" type="range" min="0" max="10" value="5" /><output
+                for="studio-safe"
+                id="studio-percent"
+                >5%</output
+              ></label
+            >
+            <div class="studio-actions">
+              <button id="studio-play" class="round" aria-label="Pause script">
+                <i data-icon="pause"></i>
+              </button>
+              <button id="studio-cue" aria-pressed="false">Cue camera 2</button>
+              <button id="studio-black" aria-pressed="false">Blackout</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="demo" class="feature" aria-labelledby="demo-title">
+        <div class="wrap demo-layout">
+          <div class="intro">
+            <div class="kicker">Live demo</div>
+            <h2 id="demo-title">Take the <em>controls.</em></h2>
+            <p>
+              Start the scroll or tap through one line at a time. Change the screen orientation and send
+              a cue to see how it looks on a TV prompter.
+            </p>
+            <div class="keys">
+              <div><kbd>Space</kbd> Play or pause</div>
+              <div><kbd>↑</kbd><kbd>↓</kbd> Move one line</div>
+              <div><kbd>←</kbd><kbd>→</kbd> Change song</div>
+              <div><kbd>−</kbd><kbd>+</kbd> Change speed</div>
+            </div>
+            <small>Click inside the demo to use keyboard shortcuts.</small>
+          </div>
+          <div id="player" tabindex="0" role="region" aria-label="Interactive teleprompter demo">
+            <div class="player-bar">
+              <i data-icon="music-2"></i><strong id="song"></strong>
+              <select id="demoOrientation" aria-label="Performer screen orientation">
+                <option value="none">Normal</option>
+                <option value="scaleX(-1)">Mirror horizontally</option>
+                <option value="scaleY(-1)">Flip vertically</option>
+                <option value="rotate(180deg)">Rotate 180°</option>
+              </select>
+            </div>
+            <div class="screen">
+              <div class="guide"></div>
+              <div id="lyrics"></div>
+              <div id="bubble" hidden></div>
+              <div id="curtain" hidden></div>
+            </div>
+            <div class="deck">
+              <button data-action="previous" aria-label="Previous song" title="Previous song">
+                <i data-icon="skip-back"></i>
+              </button>
+              <button data-action="up" aria-label="Back one line" title="Back one line">
+                <i data-icon="chevron-up"></i>
+              </button>
+              <button data-action="play" class="round"></button>
+              <button data-action="down" aria-label="Forward one line" title="Forward one line">
+                <i data-icon="chevron-down"></i>
+              </button>
+              <button data-action="next" aria-label="Next song" title="Next song">
+                <i data-icon="skip-forward"></i>
+              </button>
+              <div class="speed">
+                <button data-action="slower" aria-label="Slower"><i data-icon="minus"></i></button>
+                <output id="rate"></output>
+                <button data-action="faster" aria-label="Faster"><i data-icon="plus"></i></button>
+              </div>
+            </div>
+            <form id="cue">
+              <input
+                id="message"
+                aria-label="Performer message"
+                maxlength="48"
+                placeholder="Message the performer"
+                value="One more chorus"
+              />
+              <button class="pill primary" id="send">Send</button>
+              <button type="button" class="pill glass" id="blackout" aria-pressed="false">
+                Blackout
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+      <section id="faq" class="wrap feature">
+        <div class="kicker">FAQ</div>
+        <h2>Before you go <em>live.</em></h2>
+        <div class="questions">
+          <details>
+            <summary>Can I run a show without Wi-Fi?</summary>
+            <p>
+              Yes. The desktop app reads your setlist locally on Windows and macOS. No account or
+              internet connection is needed on stage. Import PDFs before rehearsal so you can check the
+              layout and pace.
+            </p>
+          </details>
+          <details>
+            <summary>Which pedals and remotes can I use?</summary>
+            <p>
+              Pair a Bluetooth keyboard remote or plug in a USB footswitch that sends keys such as arrows
+              or Page Up and Page Down. Check both switches in Controls. The Solo pedals preset replaces
+              your mappings with play/pause and next song. Keyboard remotes share their assignments with
+              your computer keyboard.
+            </p>
+            <p>
+              For MIDI, enable Listen to MIDI inputs, select the plus beside an action and press a
+              switch. Prompi accepts Note On, Control Change at 64 or above, and Program Change. Test
+              your specific hardware before the show.
+            </p>
+          </details>
+          <details>
+            <summary>Will it read scanned lyrics or sheet music?</summary>
+            <p>
+              Yes. PDF pages keep the original layout and scroll together in a single strip. Selectable
+              text can become editable lyrics. Image-only scans stay in page view unless you type the
+              words yourself. Prompi does not perform OCR.
+            </p>
+          </details>
+          <details>
+            <summary>What happens at the end of a song?</summary>
+            <p>
+              Scrolling stops. Advance when you are ready and the next song opens paused. You can talk to
+              the audience or wait for the count-in before you press play.
+            </p>
+          </details>
+          <details>
+            <summary>Can I use prompter glass and a second monitor?</summary>
+            <p>
+              Yes. In <a href="#broadcast">TV &amp; Broadcast</a>, choose the presenter’s display. Check
+              the words from the presenter’s position. Mirror horizontally, flip vertically or rotate
+              180° to suit the rig. Choose Normal if the monitor already corrects the picture. Increase
+              Safe area if the TV crops the edges. Adjust the reading line to sit near the lens.
+            </p>
+          </details>
+          <details>
+            <summary>How do I move a set to another computer?</summary>
+            <p>
+              Open the menu beside the setlist title and choose Export setlist. The .prompi file carries
+              the order, lyrics, speeds and prepared PDF pages. Open it on the other computer and check
+              the local display settings and pedal mappings. Export again after any changes.
+            </p>
+          </details>
+          <details>
+            <summary>Is Prompi free to use?</summary>
+            <p>
+              Yes. Prompi is free and open source under the MIT license. You can use it for rehearsals,
+              paid shows and tours. The
+              <a href="https://github.com/Vodozine/Prompi">project lives on GitHub</a>.
+            </p>
+          </details>
+        </div>
+      </section>
+      <div class="outro">
+        <h2>Ready for <em>showtime?</em></h2>
+        <button class="pill primary" data-get><i data-icon="download"></i>Get Prompi</button>
+      </div>
+    </main>
+    <footer class="wrap">
+      <a class="logo" href="#overview"
+        ><img src="images/logo.svg" width="30" height="30" alt="" />Prompi</a
+      ><span>Open source · MIT license</span><a href="https://github.com/Vodozine/Prompi">GitHub ↗</a
+      ><a href="#overview">Back to top ↑</a>
+    </footer>
+    <dialog id="download" aria-labelledby="download-heading">
+      <button class="round close" aria-label="Close"><i data-icon="x"></i></button>
+      <img src="images/logo.svg" width="56" height="56" alt="" />
+      <h3 id="download-heading">Get Prompi</h3>
+      <p>Prompi 0.4.0 · Free and open source</p>
+      <a
+        class="platform"
+        id="windows"
+        href="https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-0.4.0-Windows-x64-Setup.exe"
+        ><i data-icon="monitor"></i><span>Windows x64<small>Unsigned installer</small></span
+        ><i data-icon="download"></i
+      ></a>
+      <a
+        class="platform"
+        href="https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-mac-arm64.zip"
+        ><i data-icon="monitor"></i
+        ><span>Mac · Apple silicon<small>Test build · M-series chips</small></span
+        ><i data-icon="download"></i
+      ></a>
+      <a
+        class="platform"
+        href="https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-mac-x64.zip"
+        ><i data-icon="monitor"></i><span>Mac · Intel<small>Test build · Intel processors</small></span
+        ><i data-icon="download"></i
+      ></a>
+      <p id="availability">
+        Mac test builds are not notarized. Unzip, drag Prompi to Applications and open it once. If macOS
+        cannot verify the developer, follow the
+        <a href="https://github.com/Vodozine/Prompi#installing-on-mac" target="_blank" rel="noopener"
+          >Mac installation guide</a
+        >.
+      </p>
+      <a
+        class="platform"
+        href="https://github.com/Vodozine/Prompi/releases"
+        target="_blank"
+        rel="noopener"
+        ><i data-icon="folder-open"></i>View GitHub releases<i data-icon="arrow-up-right"></i
+      ></a>
+    </dialog>
+    <dialog id="lightbox" aria-label="Full-size screenshot">
+      <button class="round close" aria-label="Close"><i data-icon="x"></i></button><img alt="" />
+    </dialog>
+  </body>
+</html>

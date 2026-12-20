@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vodo/
+.DS_Store
+Thumbs.db
+*.log
+*.prompi
+test-results/
+.env*
+ui/assets/
