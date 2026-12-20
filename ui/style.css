@@ -33,7 +33,8 @@ body {
   margin: 0;
   display: grid;
   height: 100vh;
-  grid-template: minmax(0, 1fr) / clamp(268px, 22.5vw, 334px) minmax(0, 1fr);
+  --sidebar: clamp(268px, 22.5vw, 334px);
+  grid-template: minmax(0, 1fr) / var(--sidebar) minmax(0, 1fr);
   overflow: hidden;
 }
 button,
@@ -145,22 +146,29 @@ header button {
   flex: none;
 }
 .brand {
-  padding: 0 23px;
-  font-size: 19px;
-  letter-spacing: -0.72px;
-  font-weight: 690;
-  gap: 10px;
+  padding: 0 14px 0 20px;
+  gap: 8px;
 }
-.brand svg {
-  filter: drop-shadow(0 2px 4px #0003);
+.brand > img:first-child {
+  flex: none;
+}
+.brand .wordmark {
+  min-width: 0;
+  height: auto;
+}
+@media (max-width: 1260px) {
+  .mac .brand {
+    gap: 6px;
+  }
+  .mac .brand > img:first-child {
+    width: 37px;
+    height: auto;
+  }
 }
 #settings {
   margin-left: auto;
   color: #b5bfd3;
   flex: none;
-}
-.brand {
-  padding-right: 14px;
 }
 #preferences {
   width: min(470px, 90vw);
@@ -171,19 +179,6 @@ header button {
   background: #0b101b55;
   border: 1px solid var(--line);
   border-radius: 15px;
-}
-.update-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: linear-gradient(#55b4ff, #176af5);
-  color: white;
-}
-.update-icon .icon {
-  width: 23px;
-  height: 23px;
 }
 #installedVersion,
 .update-source {
@@ -341,7 +336,7 @@ button[hidden] {
 }
 .workspaces {
   display: grid;
-  grid-template-columns: 2fr 3fr;
+  grid-template-columns: 1fr 1.25fr 0.78fr;
   margin: 0 14px 12px;
   padding: 3px;
   border-radius: 11px;
@@ -365,11 +360,128 @@ button[hidden] {
   color: white;
   box-shadow: var(--bevel);
 }
-#setPanel:not([hidden]) {
+#setPanel:not([hidden]),
+#showPanel:not([hidden]) {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+body.fullShow:not(.collapsed) {
+  --sidebar: clamp(285px, 29vw, 480px);
+}
+#showPanel .sethead {
+  padding: 8px 14px 12px;
+  margin-bottom: 8px;
+}
+#showPanel .row {
+  justify-content: space-between;
+}
+#showPanel #showTitle {
+  background: transparent;
+  border: 0;
+  font-size: 19px;
+  font-weight: 650;
+  padding: 2px 0;
+  margin: 0;
+}
+#showTitle::placeholder {
+  color: #c6daff;
+}
+#showPanel label {
+  margin: 0;
+}
+.chapterTools {
+  margin: 0 13px;
+}
+.chapterTools button {
+  gap: 5px;
+  min-height: 30px;
+}
+.chapterTools .icon {
+  width: 15px;
+}
+#chapterToggle[aria-expanded='false'] .icon {
+  rotate: -90deg;
+}
+#chapterCount {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#addChapter {
+  color: var(--accent);
+}
+#chapters {
+  margin: 0 12px 4px;
+  max-height: min(25vh, 260px);
+  overflow: auto;
+  scrollbar-width: thin;
+  flex-shrink: 0;
+}
+#chapters .track {
+  height: 36px;
+  padding-right: 6px;
+}
+#chapters .pick {
+  gap: 6px;
+}
+#chapters .trackname {
+  font-size: 13px;
+}
+#chapters .more {
+  display: flex;
+}
+#chapters .duration {
+  display: block;
+}
+@media (max-height: 700px) {
+  #showPanel .sethead {
+    padding-block: 3px 7px;
+    margin-block: 0 3px;
+  }
+  #showPanel .add {
+    padding-block: 9px;
+  }
+  #showPanel .showEditor {
+    padding-bottom: 8px;
+  }
+  #showPanel #showHint {
+    margin-block: 6px;
+  }
+  #chapters {
+    max-height: 80px;
+  }
+}
+.showEditor {
+  display: flex;
+  flex-direction: column;
+  padding: 0 15px 16px;
+  flex: 1;
+  min-height: 0;
+}
+#showText {
+  flex: 1;
+  min-height: 0;
+  margin: 3px 0 0;
+  resize: none;
+  font-size: 15px;
+  scrollbar-width: thin;
+}
+#findLine {
+  font-size: 12px;
+  color: var(--accent);
+}
+#showHint {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 10px 0;
+  color: #b8c0d1;
+}
+#showHint.pending {
+  color: #ffd58d;
+}
+#applyShow {
+  flex: 1;
 }
 #broadcast {
   overflow: auto;
@@ -656,6 +768,27 @@ aside {
   background:
     linear-gradient(100deg, #171f39cc, #17224073 54%, transparent 95%),
     url(waves.svg) center/cover;
+}
+#bannerImage:not([src]) {
+  display: none;
+}
+#bannerImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.sethead:has(#bannerImage[src])::before {
+  background:
+    linear-gradient(transparent 48%, #050b1bc4),
+    linear-gradient(100deg, #080f23de, #0b142a9e 64%, #0b142a26);
+  box-shadow: inset 0 0 0 1px #ffffff21;
+  border-radius: inherit;
+}
+#bannerImage[src] ~ .row #files:not(:hover) {
+  background: #070d2099;
 }
 .eyebrow {
   color: var(--muted);
@@ -997,17 +1130,18 @@ body:not(.stage) main #reader {
 }
 #guide.arrows:before,
 #guide.arrows:after {
+  --inset: clamp(2px, 8% - var(--arrow-size) * 0.7 - 5px, 2.6%);
   content: '';
   position: absolute;
   top: 50%;
-  left: 2.6%;
+  left: var(--inset);
   transform: translateY(-50%);
-  border: 10px solid transparent;
-  border-left: 14px solid var(--tint);
+  border: calc(var(--arrow-size) / 2) solid transparent;
+  border-left: calc(var(--arrow-size) * 0.7) solid var(--arrow-color);
 }
 #guide.arrows:after {
   left: auto;
-  right: 2.6%;
+  right: var(--inset);
   transform: translateY(-50%) rotate(180deg);
 }
 #empty {
@@ -1080,11 +1214,19 @@ input[type='range']::-webkit-slider-thumb {
   width: 2px;
   background: #15161b;
 }
+#markers .chapterMark {
+  height: 11px;
+  top: -3px;
+  background: #ffbf58;
+}
 .transport {
   margin-top: 10px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
+}
+#upcoming[hidden] {
+  display: none;
 }
 #upcoming {
   display: flex;
@@ -1120,6 +1262,7 @@ input[type='range']::-webkit-slider-thumb {
   letter-spacing: -0.3px;
 }
 .playback {
+  grid-column: 2;
   gap: 13px;
 }
 .playback button {
@@ -1235,6 +1378,7 @@ body.stage {
   border-radius: 10px;
 }
 #menu,
+#sectionPanel,
 dialog,
 #toast,
 #screens,
@@ -1249,6 +1393,66 @@ dialog,
     0 0 0 1px #0004,
     0 16px 48px #0008,
     inset 0 1px #ffffff09;
+}
+#sections {
+  gap: 5px;
+  color: #bcdafe;
+}
+#sections .icon {
+  width: 16px;
+}
+#sectionPanel {
+  position: fixed;
+  width: 346px;
+  padding: 12px;
+  margin: 0;
+  inset: 58px auto auto 8px;
+}
+body:not(.stage, .collapsed) #sectionPanel {
+  top: 106px;
+  width: calc(var(--sidebar) - 16px);
+  padding-inline: 8px;
+}
+.stage #sectionPanel {
+  inset: auto 14px 80px auto;
+}
+#sectionPanel .row {
+  justify-content: space-between;
+  padding-left: 7px;
+}
+#markSection {
+  color: var(--accent);
+  font-size: 12px;
+  gap: 4px;
+}
+#sectionSong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 0 7px 10px;
+  color: #cbd1df;
+  font-size: 13px;
+}
+#sectionList {
+  max-height: min(440px, 100vh - 278px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-block: 4px;
+}
+#sectionList .track {
+  height: 40px;
+  padding-right: 4px;
+}
+#sectionList button:not(.pick) {
+  min-width: 29px;
+  padding: 0 5px;
+}
+#sectionList .pick {
+  gap: 6px;
+}
+#sectionPanel p {
+  margin: 9px 7px 3px;
+  font-size: 12px;
 }
 #menu {
   margin: 0;
@@ -1382,17 +1586,29 @@ input[type='checkbox']:checked {
 input[type='checkbox']:checked::before {
   transform: translateX(13px);
 }
-.appearance #guideColor,
+.appearance input[type='color'],
 .appearance select {
   width: auto;
   margin: 0;
   padding: 4px 6px;
 }
-.appearance #guideColor {
+.appearance input[type='color'] {
   width: 46px;
   height: 28px;
   padding: 1px 4px;
   cursor: pointer;
+}
+.appearance :disabled {
+  cursor: default;
+}
+#bandSettings {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#bandSettings:disabled,
+.appearance label[hidden] {
+  display: none;
 }
 #menu #resetGuide {
   margin-top: 10px;
@@ -1447,6 +1663,9 @@ input[type='checkbox']:checked::before {
   background: #494d56;
 }
 @media (max-width: 1260px) {
+  #sections span {
+    display: none;
+  }
   header {
     padding: 0 16px;
     gap: 4px;

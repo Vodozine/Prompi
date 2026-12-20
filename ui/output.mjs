@@ -4,7 +4,7 @@ import { displayedLine, stepDuration } from './model.mjs'
 const root = document.getElementById('reader')
 const reader = createReader(root)
 const bubble = document.getElementById('bubble')
-let prefs, clock, frame
+let prefs, clock, frame, pages
 
 function fitBubble() {
   if (bubble.hidden || !prefs) return
@@ -46,7 +46,8 @@ window.onPrompt((data) => {
     bubble.hidden = !message
     if (!data.prefs) fitBubble()
   }
-  if ('text' in data) reader.script(data.text, data.pages)
+  if ('pages' in data) pages = data.pages
+  if ('text' in data || 'cuts' in data) reader.script(data.text, pages, data.cuts)
   if (data.prefs) {
     prefs = data.prefs
     layout()

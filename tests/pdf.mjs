@@ -83,7 +83,7 @@ test(
     await page.waitForFunction(
       () =>
         document.querySelectorAll('#lyrics img').length === 2 &&
-        [...document.images].every((i) => i.naturalWidth > 0),
+        [...document.querySelectorAll('img[src]')].every((i) => i.naturalWidth > 0),
     )
     const first = page.locator('#lyrics img').first()
     const second = page.locator('#lyrics img').last()
@@ -150,16 +150,22 @@ test(
     await page.waitForFunction((pos) => {
       const guide = document.querySelector('#guide').getBoundingClientRect()
       const page2 = document.querySelector('#lyrics img:nth-child(2)').getBoundingClientRect()
-      return +document.querySelector('#seek').value > pos && page2.top < guide.y + guide.height / 2 - 1
+      return (
+        +document.querySelector('#seek').value > pos && page2.top < guide.y + guide.height / 2 - 1
+      )
     }, boundary)
     await key('Space')
     assert.ok((await second.boundingBox()).y < before.y)
     await key('ArrowDown')
-    await page.waitForFunction((pos) => +document.querySelector('#seek').value >= pos + 0.95, boundary)
+    await page.waitForFunction(
+      (pos) => +document.querySelector('#seek').value >= pos + 0.95,
+      boundary,
+    )
     if (output) {
       await output.waitForFunction(
         () =>
-          document.querySelectorAll('#lyrics img')[1].getBoundingClientRect().top < innerHeight * 0.33,
+          document.querySelectorAll('#lyrics img')[1].getBoundingClientRect().top <
+          innerHeight * 0.33,
       )
     }
     if (process.env.PROMPI_PDF_SCREENSHOT) {
@@ -203,6 +209,64 @@ test(
     await click('#pdfView')
     await click('#menu button:has-text("PDF pages")')
     await page.waitForSelector('#lyrics img:nth-child(2)')
+    await click('#showTab')
+    await page.setInputFiles('#scripts', score)
+    await page.waitForSelector('#lyrics div')
+    assert.match(await page.inputValue('#showText'), /Rolling like a wave/)
+    await click('#pdfView')
+    await click('#menu button:has-text("PDF pages")')
+    await page.waitForSelector('#lyrics img:nth-child(2)')
+    await seek.fill(String(end / 2))
+    await page.fill('#showText', 'Verse\nChorus\nBridge\nEnd')
+    await click('#applyShow')
+    assert.equal(Number(await seek.inputValue()), 2)
+    assert.equal(await page.locator('#lyrics div').count(), 4)
+    await click('#pdfView')
+    await click('#menu button:has-text("PDF pages")')
+    assert.equal(Number(await seek.inputValue()), end / 2)
+    const fullHeight = await page.locator('#lyrics').evaluate((el) => el.offsetHeight)
+    if (process.env.PROMPI_CHECK_OUTPUT) {
+      await click('#output')
+      const opened = app.waitForEvent('window')
+      await page.locator('#displayList button:enabled').first().click()
+      output = await opened
+      await output.waitForSelector('#lyrics img:nth-child(2)')
+    }
+    await seek.fill(String(end / 4))
+    await click('#addChapter')
+    await page.fill('#chapterName', 'Second song')
+    await click('#confirm')
+    await seek.fill(String(end / 4 + 1.5))
+    await page.locator('#chapters .track').last().click({ button: 'right' })
+    await click('#menu button:has-text("Move up")')
+    assert.equal(Number(await seek.inputValue()), 1.5)
+    assert.equal(await page.textContent('#chapters .active .trackname'), 'Second song')
+    assert.equal(await page.locator('#lyrics section').count(), 2)
+    const height = await page.locator('#lyrics').evaluate((el) => el.offsetHeight)
+    assert.ok(Math.abs(height - fullHeight) < 2)
+    if (output) {
+      await output.waitForSelector('#lyrics section')
+      assert.equal(await output.locator('#lyrics section').count(), 2)
+      await click('#output')
+      await click('#stopOutput')
+    }
+    await page.reload()
+    await page.waitForSelector('#lyrics section')
+    assert.equal(await page.textContent('#chapters .active .trackname'), 'Second song')
+    await seek.fill('2.5')
+    await click('#sections')
+    await click('#markSection')
+    await page.fill('#sectionName', 'Bridge')
+    await click('#confirm')
+    await page.waitForSelector('#sectionList .active')
+    assert.equal(await page.textContent('#sectionList .active .trackname'), 'Bridge')
+    await click('#sectionList .active [title="Move up"]')
+    assert.equal(Number(await seek.inputValue()), 0)
+    assert.equal(await page.textContent('#sectionList .track:first-child .trackname'), 'Bridge')
+    await page.reload()
+    await page.waitForSelector('#lyrics section')
+    await click('#sections')
+    assert.equal(await page.textContent('#sectionList .active .trackname'), 'Bridge')
     assert.deepEqual(errors, [])
   },
 )

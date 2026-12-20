@@ -30,6 +30,11 @@ test('performer workflow on desktop', { timeout: 60000 }, async (t) => {
   await page.waitForSelector('.track')
   await page.waitForFunction(() => document.hasFocus())
   await page.evaluate(() => document.fonts.ready)
+  assert.equal(await page.title(), 'Prompi!')
+  assert.equal(await page.getAttribute('.brand .wordmark', 'alt'), 'Promp!')
+  await page.locator('.brand img, .software img').evaluateAll((images) =>
+    Promise.all(images.map((image) => image.decode())),
+  )
   if (process.env.PROMPI_SCREENSHOT) {
     await page.locator('#seek').fill('14')
     await page.locator('#seek').blur()
@@ -175,8 +180,31 @@ test('performer workflow on desktop', { timeout: 60000 }, async (t) => {
     { name: 'B.md', mimeType: 'text/plain', buffer: Buffer.from('B') },
   ])
   await page.waitForSelector('.track:nth-child(10)')
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1500
+    canvas.height = 900
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  const banner = page.locator('#bannerImage')
+  const chooser = page.waitForEvent('filechooser')
+  await click('#files')
+  await click('#menu button:has-text("Choose banner image")')
+  await (await chooser).setFiles({
+    name: 'Lights.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(photo, 'base64'),
+  })
+  await page.waitForFunction(() => document.querySelector('#bannerImage').naturalWidth === 1200)
+  const background = await banner.getAttribute('src')
+  assert.match(background, /^data:image\/webp;base64,/)
+  assert.equal(await page.locator('.track').count(), 10)
   await page.reload()
   await page.waitForSelector('.track:nth-child(10)')
+  assert.equal(await banner.getAttribute('src'), background)
   assert.equal(await current(), 'Þoka')
   assert.equal(await page.getAttribute('#mirror', 'aria-pressed'), 'true')
   assert.deepEqual(await page.locator('#feed').evaluate((el) => [el.style.transform, el.style.scale]), [
@@ -200,15 +228,22 @@ test('performer workflow on desktop', { timeout: 60000 }, async (t) => {
   await click('#files')
   await click('#menu button:has-text("Export")')
   await page.waitForSelector('#toast:has-text("exported")')
-  assert.equal(JSON.parse(await readFile(file, 'utf8')).songs.length, 10)
+  const exported = JSON.parse(await readFile(file, 'utf8'))
+  assert.equal(exported.songs.length, 10)
+  assert.equal(exported.banner, background)
   await click('#files')
   await click('#menu button:has-text("New setlist")')
   await page.fill('#name', 'Encore')
   await click('#confirm')
   assert.ok(await page.isVisible('#empty'))
+  assert.ok(await banner.isHidden())
   await page.setInputFiles('#project', file)
   await click('#confirm')
   await page.waitForSelector('.track:nth-child(10)')
+  assert.equal(await banner.getAttribute('src'), background)
+  await click('#files')
+  await click('#menu button:has-text("Restore default banner")')
+  assert.ok(await banner.isHidden())
   await click('#ruler button:nth-child(3)')
   assert.equal(await current(), 'Paper Planes')
   await click('#format')

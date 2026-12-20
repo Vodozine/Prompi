@@ -6,30 +6,22 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'"
     />
-    <title>Prompi</title>
+    <title>Prompi!</title>
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.mjs"></script>
   </head>
   <body>
     <aside>
       <div class="brand">
-        <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="brandBlue" x1="0" y1="0" x2=".25" y2="1">
-              <stop stop-color="#78d4ff" />
-              <stop offset=".52" stop-color="#278dff" />
-              <stop offset="1" stop-color="#3051de" />
-            </linearGradient>
-          </defs>
-          <rect x=".5" y=".5" width="35" height="35" rx="10" fill="url(#brandBlue)" stroke="#ffffff40" />
-          <path d="M7.5 12.5L15 18L7.5 23.5Z" fill="white" />
-          <path
-            d="M15 10H27M20 18H27M15 26H24"
-            stroke="white"
-            stroke-width="3"
-            stroke-linecap="round"
-          /></svg
-        >Prompi
+        <img src="assets/logo.svg" width="42" height="25" alt="" draggable="false" />
+        <img
+          src="assets/wordmark.svg"
+          width="78"
+          height="23"
+          class="wordmark"
+          alt="Promp!"
+          draggable="false"
+        />
         <button
           id="settings"
           title="Settings"
@@ -41,12 +33,23 @@
         <button id="setTab" aria-controls="setPanel" aria-pressed="true" data-icon="list-music">
           Setlist
         </button>
-        <button id="tvTab" aria-controls="broadcast" aria-pressed="false" data-icon="monitor">
-          TV &amp; Broadcast
+        <button id="showTab" aria-controls="showPanel" aria-pressed="false" data-icon="audio-lines">
+          Full Show
+        </button>
+        <button
+          id="tvTab"
+          aria-controls="broadcast"
+          aria-pressed="false"
+          data-icon="monitor"
+          title="TV &amp; Broadcast"
+          aria-label="TV &amp; Broadcast"
+        >
+          TV
         </button>
       </div>
       <div id="setPanel">
         <div class="sethead">
+          <img id="bannerImage" alt="" draggable="false" />
           <div class="eyebrow">Setlist</div>
           <div class="row">
             <button id="title" title="Rename setlist"></button>
@@ -55,14 +58,65 @@
           <div id="count"></div>
           <div id="ruler" aria-label="Set timeline"></div>
         </div>
+        <input id="bannerFile" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" hidden />
         <div id="timeline" aria-label="Song timeline"></div>
         <div class="add">
-          <button id="import" data-icon="upload" title="Import PDF or text files">Import</button>
+          <button id="import" data-icon="upload" title="Import PDFs, images or text files">
+            Import
+          </button>
           <button id="add" data-icon="plus">New Song</button>
         </div>
-        <input id="scripts" type="file" multiple accept=".txt,.md,.text,.pdf" hidden />
-        <input id="project" type="file" accept=".prompi" hidden />
       </div>
+      <section id="showPanel" aria-label="Full Show" hidden>
+        <div class="sethead">
+          <div class="row">
+            <label class="eyebrow" for="showTitle">Full Show</label>
+            <button id="newShow" data-icon="file-plus-2" title="New show"></button>
+          </div>
+          <input id="showTitle" placeholder="Untitled show" aria-label="Show title" />
+        </div>
+        <div class="row chapterTools">
+          <button
+            id="chapterToggle"
+            data-icon="chevron-down"
+            aria-expanded="true"
+            aria-controls="chapters"
+          >
+            Chapters <span id="chapterCount"></span>
+          </button>
+          <button id="addChapter" data-icon="plus" title="Mark a song or add a new one">
+            Song
+          </button>
+        </div>
+        <div id="chapters" aria-label="Show chapters"></div>
+        <div class="showEditor">
+          <div class="row">
+            <label for="showText">Live script</label>
+            <button id="findLine" title="Find the current line in the editor">Find line</button>
+          </div>
+          <textarea
+            id="showText"
+            placeholder="Start each song with # and its title.&#10;&#10;# Northern Lights&#10;[Verse 1]&#10;We took the long way home"
+          ></textarea>
+          <p id="showHint"></p>
+          <div class="row">
+            <button id="revertShow" data-icon="undo-2">Revert</button>
+            <button id="applyShow" class="primary" data-icon="check">Apply live</button>
+          </div>
+        </div>
+        <div class="add">
+          <button id="openShow" data-icon="folder-open">Open file</button>
+          <button id="exportShow" data-icon="download">Export</button>
+        </div>
+      </section>
+      <input
+        id="scripts"
+        type="file"
+        multiple
+        accept=".txt,.md,.text,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.prompi"
+        hidden
+      />
+      <input id="project" type="file" accept=".prompi" hidden />
       <section id="broadcast" aria-label="TV &amp; Broadcast" hidden>
         <div class="tx-card">
           <div class="row"><strong>Presenter display</strong><span id="txState"></span></div>
@@ -70,7 +124,9 @@
             <span><strong id="txName">Choose display</strong><small id="txInfo"></small></span>
           </button>
           <div class="row">
-            <button id="txCue" data-icon="message-square-text" popovertarget="composer">Message</button>
+            <button id="txCue" data-icon="message-square-text" popovertarget="composer">
+              Message
+            </button>
             <button id="txBlackout" data-icon="eye-off">Blackout</button>
           </div>
         </div>
@@ -96,11 +152,14 @@
     </aside>
     <main>
       <header>
-        <button id="collapse" data-icon="panel-left" title="Toggle setlist"></button>
+        <button id="collapse" data-icon="panel-left" title="Toggle sidebar"></button>
         <div class="divider"></div>
         <span id="current"></span>
         <button id="edit" data-icon="pencil" title="Edit song"></button>
         <button id="pdfView" hidden></button>
+        <button id="sections" data-icon="list-music" title="Song sections" popovertarget="sectionPanel">
+          <span>Sections</span>
+        </button>
         <div class="spacer"></div>
         <button
           id="message"
@@ -141,7 +200,7 @@
         </div>
         <div id="empty" hidden>
           <h2>Add your first song</h2>
-          <p>Drop PDFs or text files here or start writing.</p>
+          <p>Drop PDFs, images or text files here or start writing.</p>
           <button id="first" class="primary" data-icon="plus">New song</button>
         </div>
       </section>
@@ -181,8 +240,18 @@
       <button id="stagePrev" data-icon="skip-back" title="Previous song"></button>
       <button id="stagePlay" title="Play"></button>
       <button id="stageNext" data-icon="skip-forward" title="Next song"></button>
+      <button id="stageSections" data-icon="list-music" popovertarget="sectionPanel">Sections</button>
       <button id="exit" data-icon="minimize">Exit stage</button>
     </div>
+    <section id="sectionPanel" popover="auto" aria-label="Song sections">
+      <div class="row">
+        <strong>Sections</strong>
+        <button id="markSection" data-icon="plus">Mark at guide</button>
+      </div>
+      <div id="sectionSong"></div>
+      <div id="sectionList" aria-label="Section order"></div>
+      <p>Drag to reorder. Click a section to jump to it.</p>
+    </section>
     <div id="menu" popover="auto"></div>
     <form id="composer" popover="auto">
       <div class="row">
@@ -227,9 +296,7 @@
       </div>
       <section class="software">
         <div class="row">
-          <span class="update-icon"
-            ><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#download" /></svg
-          ></span>
+          <img src="assets/icon.png" width="42" height="42" alt="" draggable="false" />
           <div>
             <strong>Software updates</strong>
             <div id="installedVersion"></div>

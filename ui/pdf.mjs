@@ -1,4 +1,5 @@
 import { getDocument, GlobalWorkerOptions } from './assets/pdf/pdf.min.mjs'
+import { encode } from './images.mjs'
 
 const assets = new URL('./assets/pdf/', import.meta.url).href
 GlobalWorkerOptions.workerSrc = assets + 'pdf.worker.min.mjs'
@@ -54,17 +55,6 @@ function trimPage(canvas, ctx) {
   cropped.height = bottom - top
   cropped.getContext('2d').drawImage(canvas, 0, -top)
   return cropped
-}
-
-async function encode(canvas) {
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.95))
-  if (!blob) throw Error('Page could not be rendered.')
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
 }
 
 export async function importPDF(file, progress) {

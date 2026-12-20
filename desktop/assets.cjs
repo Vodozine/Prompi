@@ -1,8 +1,10 @@
-// Collect just the font and glyphs we ship, including their licenses.
+// Collect the shared brand artwork, font and glyphs for offline use.
 const fs = require('node:fs')
 const path = require('node:path')
 const out = path.join(__dirname, '../ui/assets')
 fs.mkdirSync(out, { recursive: true })
+for (const name of ['logo.svg', 'wordmark.svg', 'icon.png'])
+  fs.copyFileSync(path.join(__dirname, '../website/images', name), path.join(out, name))
 const icons = `play pause skip-forward skip-back chevron-down chevron-up plus minus
   grip-vertical ellipsis pencil folder-open file-plus-2 folder-plus upload download
   list-music keyboard maximize minimize flip-horizontal-2 type x trash-2 copy

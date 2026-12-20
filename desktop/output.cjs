@@ -55,7 +55,7 @@ module.exports = function createOutput(operator, updatePower) {
     if (window) stop()
     const win = new BrowserWindow({
       ...display.bounds,
-      title: 'Prompi — Performer',
+      title: 'Prompi! — Performer',
       show: false,
       backgroundColor: '#000000',
       frame: false,

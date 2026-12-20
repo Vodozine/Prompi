@@ -1,16 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="brandBlue" x1="0" y1="0" x2=".25" y2="1">
-              <stop stop-color="#78d4ff" />
-              <stop offset=".52" stop-color="#278dff" />
-              <stop offset="1" stop-color="#3051de" />
-            </linearGradient>
-          </defs>
-          <rect x=".5" y=".5" width="35" height="35" rx="10" fill="url(#brandBlue)" stroke="#ffffff40" />
-          <path d="M7.5 12.5L15 18L7.5 23.5Z" fill="white" />
-          <path
-            d="M15 10H27M20 18H27M15 26H24"
-            stroke="white"
-            stroke-width="3"
-            stroke-linecap="round"
-          /></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 220" role="img" aria-label="Promp!">
+  <defs>
+    <linearGradient id="upper" gradientUnits="userSpaceOnUse" x1="75" y1="76" x2="370" y2="4">
+      <stop stop-color="#11ffbf"/>
+      <stop offset=".22" stop-color="#0cdfc5"/>
+      <stop offset=".58" stop-color="#469ff7"/>
+      <stop offset="1" stop-color="#a04bfa"/>
+    </linearGradient>
+    <linearGradient id="active" gradientUnits="userSpaceOnUse" x1="0" y1="156" x2="372" y2="66">
+      <stop stop-color="#91ffd9"/>
+      <stop offset=".25" stop-color="#00efbd"/>
+      <stop offset=".49" stop-color="#469ff9"/>
+      <stop offset=".77" stop-color="#934afa"/>
+      <stop offset="1" stop-color="#fd51dc"/>
+    </linearGradient>
+    <linearGradient id="lower" gradientUnits="userSpaceOnUse" x1="0" y1="216" x2="296" y2="144">
+      <stop stop-color="#09ffc0"/>
+      <stop offset=".28" stop-color="#0dd0df"/>
+      <stop offset=".56" stop-color="#5986fb"/>
+      <stop offset="1" stop-color="#df3fea"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#upper)" d="M75 76C103 16 169 32 246 29C210 54 124 51 75 76Z
+    M163 67C197 44 291 49 372 0C356 78 253 67 163 67Z"/>
+  <path fill="url(#active)" d="M0 156C24 71 148 90 259 85C219 114 86 102 0 156Z
+    M120 130C163 104 286 113 372 63C350 144 228 127 120 130Z"/>
+  <path fill="url(#lower)" d="M0 219C24 137 135 151 210 149C168 175 80 163 0 219Z
+    M127 188C157 164 231 169 296 143C267 200 195 185 127 188Z"/>
+</svg>

@@ -157,13 +157,15 @@ header.wrap {
   z-index: 3;
 }
 .logo {
-  font-weight: 690;
   gap: 10px;
   font-size: 25px;
-  letter-spacing: -1.2px;
 }
-.logo img {
-  filter: drop-shadow(0 3px 12px #2066e537);
+.logo img:first-child {
+  width: 2.16em;
+  height: auto;
+}
+.logo .wordmark {
+  width: 4em;
 }
 nav {
   position: absolute;
@@ -1218,7 +1220,7 @@ dialog::backdrop {
     width: 81%;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 940px) {
   header.wrap {
     height: 80px;
     width: 92%;
@@ -1231,10 +1233,8 @@ dialog::backdrop {
     font-size: 22px;
     gap: 7px;
   }
-  .logo img {
-    width: 31px;
-    height: 31px;
-  }
+}
+@media (max-width: 860px) {
   .venue {
     min-height: 660px;
   }
@@ -1524,6 +1524,13 @@ dialog::backdrop {
   }
 }
 @media (max-width: 370px) {
+  header .logo {
+    font-size: 19px;
+    gap: 6px;
+  }
+  header .github {
+    padding-inline: 9px;
+  }
   .chapters svg {
     display: none;
   }

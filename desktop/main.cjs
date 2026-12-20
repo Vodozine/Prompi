@@ -39,7 +39,10 @@ function createWindow() {
       titleBarStyle: 'hiddenInset',
       trafficLightPosition: { x: 19, y: 25 },
     }),
-    title: 'Prompi',
+    title: 'Prompi!',
+    ...(process.platform === 'win32' && !app.isPackaged && {
+      icon: path.join(__dirname, 'Prompi.ico'),
+    }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -102,7 +105,7 @@ app.whenReady().then(() => {
   handle('export', async (name, content) => {
     const { canceled, filePath } = await dialog.showSaveDialog(main, {
       defaultPath: name.replace(/[^\p{L}\p{N} _-]/gu, '_') + '.prompi',
-      filters: [{ name: 'Prompi setlist', extensions: ['prompi'] }],
+      filters: [{ name: 'Prompi setlist or show', extensions: ['prompi'] }],
     })
     if (!canceled) write(filePath, content)
     return !canceled

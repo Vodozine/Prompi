@@ -7,6 +7,9 @@ if (process.platform !== target || !['win32', 'darwin'].includes(target)) {
   throw Error('Package on the target operating system.')
 }
 await access('ui/assets/icons.svg')
+await access('ui/assets/logo.svg')
+await access('ui/assets/wordmark.svg')
+await access('ui/assets/icon.png')
 await access('ui/assets/inter.woff2')
 await access('ui/assets/pdf/pdf.min.mjs')
 await access('ui/assets/pdf/pdf.worker.min.mjs')

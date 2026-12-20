@@ -34,16 +34,37 @@ If macOS reports malware or a damaged app, stop. See [Apple’s guidance on open
 
 The current set, control mappings and display preferences autosave locally. Prompi reopens paused at the start of the selected song. **Export setlist** writes a portable `.prompi` file containing the running order, text and speeds. Export before switching sets and again after making changes. The original text files and previous exports stay untouched. **Restore previous set** recovers the last removal or set replacement during the same session.
 
-## PDF songs and the reading guide
+To personalize a setlist, open the three-dot menu on its banner and select **Choose banner image**. Prompi centers the photo and crops it to fill the banner. A copy travels with the exported setlist. Use **Restore default banner** in the same menu to bring back the waves.
 
-Each PDF becomes one setlist item. Import before the show so Prompi can prepare the pages offline. Use the **PDF** menu beside the song title to choose a view. Switching views cues the song from the beginning.
+## Arrange verses and choruses
+
+Open **Sections** from the toolbar in Setlist, Full Show or TV, or from the controls in Stage Mode. Each bracketed line such as `[Verse 1]`, `[Chorus]` or `[Bridge]` starts a section. In Full Show, the list follows the current song.
+
+Drag a section, use the up and down buttons, or focus its name and press Alt/Option with an arrow key. **Play next** puts it after the current section. Moving a section keeps the current lyric at the guide. Click a name to jump there instead.
+
+Use **Mark at guide** to name a section in plain lyrics, a PDF or an image. In text this inserts or renames a bracketed cue. On a page it marks a cut without changing the source image. Text and page orders are saved separately. Apply or revert private Full Show edits before rearranging sections.
+
+## Full Show
+
+**Full Show** runs one continuous script. Open a single file, write in the sidebar, or use **Copy lyrics to Full Show** in the setlist menu. That creates a text chapter per song at the first song’s speed. Each song needs a transcript. To work on just one long setlist item, use its **Open in Full Show** action. Your setlist stays separate.
+
+- Use **+ Song** to mark a chapter at the reading line, at the editor cursor or at the end of the text. A heading such as `# Northern Lights` also starts a chapter. Bracketed cues such as `[Chorus]` stay inside the song.
+- Drag chapters, use **Play next** or move a focused chapter with Alt/Option and an arrow key. The currently playing song keeps its place within the lyrics. Click a chapter to jump there. Previous and next controls, including pedals, jump between chapters. The show scrolls through boundaries without pausing.
+- **Find line** selects the current lyric. Type privately, then **Apply live** (Ctrl/Command + Enter) to update both screens while playback continues. **Revert** discards the draft. Apply or revert before reordering or exporting. Only applied changes autosave. **Export** saves the entire show as one portable `.prompi` file.
+- When opened directly in Full Show, PDFs with a complete transcript start in text view. In page view, **+ Song** marks the guide position even partway down a page. Moving a chapter keeps the original page images intact. Page and text views have separate chapter orders. Switching views uses the approximate percentage through the show, so check the new position.
+
+## Images, PDF songs and the reading guide
+
+Import or drop PNG, JPEG, WebP, BMP, GIF or AVIF images. Each becomes a still page with a maximum dimension of 4096 pixels. Images have their own color inversion switch. For scans or photos, add a transcript manually to use text mode.
+
+In Setlist, each PDF becomes one item. Import before the show so Prompi can prepare the pages offline. Use the **PDF** menu beside the song title to choose a view. Switching views in Setlist cues the song from the beginning.
 
 - **PDF pages** keeps the layout of sheet music, chords and scans. Prompi trims blank white rows at the top and bottom and scrolls the pages as one continuous strip. Pedal steps move a fixed distance. The speed control shows steps per minute. Invert colors in the type menu for a dark stage.
 - **Editable text** lets you resize lyrics and advance by source line. Review line breaks and reading order, especially with columns. Automatic extraction requires readable text on every page. For image-only scans, enter lyrics manually or stay in page view. There is no OCR.
 
 Setlists containing PDFs use format version 2 and embed compressed page images and editable text. Keep the original PDF for printing. Password-protected PDFs need to be unlocked before import.
 
-Open the **type** menu to adjust the reading guide on both screens. Switch the fill and arrows independently, set color and opacity, or add a border with adjustable width. **Show guide** hides or restores the entire guide. **Reset guide** returns to the factory appearance.
+Open the **Aa** menu to adjust the reading guide on both screens. **Arrows only** hides the highlight and border and remembers both for when you switch back. Arrow size and color are independent of the band. **Show guide** hides or restores the entire guide. **Reset guide** returns to the factory appearance.
 
 | Continuous PDF view | Guide controls |
 | --- | --- |
@@ -51,7 +72,7 @@ Open the **type** menu to adjust the reading guide on both screens. Switch the f
 
 ## TV & Broadcast
 
-Extend the desktop onto the prompter monitor. Open **TV & Broadcast** beside **Setlist** and choose the presenter display. The operator preview stays upright while the selected orientation applies to the presenter feed. With no second display active, the settings apply to the local preview and Stage Mode.
+Extend the desktop onto the prompter monitor. Open **TV** beside **Full Show** and choose the presenter display. The operator preview stays upright while the selected orientation applies to the presenter feed. With no second display active, the settings apply to the local preview and Stage Mode.
 
 Adjust the reading line near the lens, toggle the guide or center the script. Use **Message** to cue the presenter and **Blackout** to blank the feed. Switching back to **Setlist** keeps your position. Check the words from the presenter’s position through the glass. If the monitor already corrects the picture, start with **Normal**.
 

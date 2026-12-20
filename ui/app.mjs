@@ -7,6 +7,9 @@ import {
   clamp,
   song,
   readSet,
+  showFile,
+  editedPosition,
+  lines,
   inPageView,
   songLength,
   demo,
@@ -14,6 +17,16 @@ import {
   stepDuration,
 } from './model.mjs'
 import { createReader, orientationTransform } from './reader.mjs'
+import { imageFile, importImage } from './images.mjs'
+import {
+  chaptersFor,
+  chapterAt,
+  moveChapter,
+  showTextForReader,
+  markPage,
+  sectionsFor,
+  moveSection,
+} from './chapters.mjs'
 
 const $ = (id) => document.getElementById(id)
 const api = window.prompi
@@ -37,6 +50,9 @@ const guideDefaults = {
   intensity: 8,
   guideColor: '#64afff',
   arrows: true,
+  arrowsOnly: false,
+  arrowColor: '#64afff',
+  arrowSize: 20,
   border: 'none',
   thickness: 2,
   bandHeight: 100,
@@ -50,6 +66,7 @@ let prefs = {
   centered: false,
   midi: false,
   darkPaper: true,
+  invertImage: false,
   ...guideDefaults,
 }
 let bindings = { ...defaults },
@@ -64,13 +81,21 @@ let position = 0,
 let outputId = null,
   black = false,
   sentText,
-  sentPages
+  sentPages,
+  sentCuts,
+  promptText
 let performerMessage = '',
   messageTimer
 let autoSave = true,
   toastTimer
 const index = () => set.songs.findIndex((s) => s.id === selected)
-const active = () => set.songs[index()]
+let fullShow = false,
+  show,
+  chapters = [],
+  currentChapter = -1,
+  setPosition = 0,
+  showPosition = 0
+const active = () => (fullShow ? show : set.songs[index()])
 const pad = (n) => String(n).padStart(2, '0')
 const clock = (seconds) => Math.floor(seconds / 60) + ':' + pad(Math.floor(seconds % 60))
 const duration = (s) => (60 * songLength(s)) / s.speed
@@ -95,14 +120,23 @@ function syncOutput(withLayout = false) {
   }
   const data = { clock, message: performerMessage }
   const pages = inPageView(s) ? s.pages : null
-  const text = pages ? null : (s?.text ?? null)
+  const text = pages ? null : promptText
+  const cuts = pages ? s.pageChapters : null
   if (sentText !== text || sentPages !== pages) {
     sentText = data.text = text
     sentPages = data.pages = pages
+    sentCuts = data.cuts = cuts
+    withLayout = true
+  } else if (sentCuts !== cuts) {
+    sentCuts = data.cuts = cuts
     withLayout = true
   }
-  if (withLayout) data.prefs = prefs
+  if (withLayout) data.prefs = readerPrefs()
   api.sync(data).catch(report)
+}
+
+function readerPrefs() {
+  return active()?.image ? { ...prefs, darkPaper: prefs.invertImage } : prefs
 }
 
 function setMessage(text, seconds = 0) {
@@ -150,7 +184,8 @@ function showOutputState() {
   $('output').setAttribute('aria-label', label)
   $('blackout').hidden = !live
   $('blackout').title = black ? 'Restore lyrics' : 'Blackout'
-  $('blackout').innerHTML = icon(black ? 'eye' : 'eye-off') + '<span>' + $('blackout').title + '</span>'
+  $('blackout').innerHTML =
+    icon(black ? 'eye' : 'eye-off') + '<span>' + $('blackout').title + '</span>'
   $('blackout').setAttribute('aria-pressed', black)
   $('stopOutput').hidden = !live
   $('mirror').title = live ? 'Mirror performer output left to right' : 'Mirror left to right'
@@ -231,13 +266,31 @@ api.onOutput(({ screens, target, message }) => {
   }
 })
 async function storeSession() {
-  if (!autoSave) throw Error('Autosave unavailable. Export your setlist to keep it.')
-  await api.store(JSON.stringify({ set, index: index(), prefs, bindings }))
+  if (!autoSave) throw Error('Autosave unavailable. Export your work to keep it.')
+  await api.store(
+    JSON.stringify({
+      set,
+      index: index(),
+      prefs,
+      bindings,
+      fullShow,
+      show: show && showFile(show),
+    }),
+  )
 }
 function save() {
-  storeSession().catch((err) => notice('Autosave failed. Export your setlist. ' + err.message, 7000))
+  storeSession().catch((err) => notice('Autosave failed. Export your work. ' + err.message, 7000))
 }
 function list() {
+  const single = fullShow && chapters.length < 2
+  $('upcoming').hidden = single
+  for (const id of ['prev', 'next', 'stagePrev', 'stageNext']) {
+    $(id).hidden = single
+    $(id).title =
+      (id.toLowerCase().endsWith('prev') ? 'Previous ' : 'Next ') + (fullShow ? 'chapter' : 'song')
+  }
+  if (fullShow) return
+  updateBanner()
   $('title').textContent = set.title
   $('count').textContent =
     set.songs.length +
@@ -280,17 +333,6 @@ function list() {
       e.preventDefault()
       songMenu(el, s, i)
     }
-    el.onkeydown = (e) => {
-      if (e.altKey && ['ArrowDown', 'ArrowUp'].includes(e.code)) {
-        e.preventDefault()
-        reorder(s.id, i + (e.code === 'ArrowDown' ? 1 : -1))
-        timeline.querySelector('[data-id="' + s.id + '"] .pick').focus()
-      }
-    }
-    el.ondragstart = (e) => {
-      e.dataTransfer.setData('application/x-prompi', s.id)
-      e.dataTransfer.effectAllowed = 'move'
-    }
     timeline.append(el)
   })
   const i = index()
@@ -304,38 +346,68 @@ function reorder(id, target) {
     save()
   }
 }
-function clearMark() {
-  timeline.querySelectorAll('.before,.after').forEach((el) => el.classList.remove('before', 'after'))
-}
-function dropAt(e) {
-  const rows = [...timeline.children]
-  const before = rows.find((el) => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2)
-  if (before) {
-    before.classList.add('before')
-    return rows.indexOf(before)
+function enableOrdering(timeline, moveRow) {
+  const dragType = 'application/x-prompi-' + timeline.id.toLowerCase()
+  let dragged
+  function clearMark() {
+    timeline
+      .querySelectorAll('.before,.after')
+      .forEach((el) => el.classList.remove('before', 'after'))
   }
-  rows.at(-1)?.classList.add('after')
-  return rows.length
+  function dropAt(e) {
+    const rows = [...timeline.children]
+    const before = rows.find(
+      (el) => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2,
+    )
+    if (before) {
+      before.classList.add('before')
+      return rows.indexOf(before)
+    }
+    rows.at(-1)?.classList.add('after')
+    return rows.length
+  }
+  timeline.onkeydown = (e) => {
+    if (!e.altKey || !['ArrowDown', 'ArrowUp'].includes(e.code)) return
+    const from = [...timeline.children].indexOf(e.target.closest('.track'))
+    const to = from + (e.code === 'ArrowDown' ? 1 : -1)
+    if (from < 0 || !timeline.children[to]) return
+    e.preventDefault()
+    moveRow(from, to)
+    timeline.children[to]?.querySelector('.pick').focus()
+  }
+  timeline.ondragstart = (e) => {
+    const from = [...timeline.children].indexOf(e.target.closest('.track'))
+    if (from < 0) return
+    dragged = timeline.children[from]
+    e.dataTransfer.setData(dragType, String(from))
+    e.dataTransfer.effectAllowed = 'move'
+  }
+  timeline.ondragover = (e) => {
+    if (!e.dataTransfer.types.includes(dragType)) return
+    e.preventDefault()
+    clearMark()
+    const rect = timeline.getBoundingClientRect()
+    if (e.clientY < rect.top + 32) timeline.scrollTop -= 18
+    if (e.clientY > rect.bottom - 32) timeline.scrollTop += 18
+    dropAt(e)
+  }
+  timeline.ondragleave = clearMark
+  timeline.ondragend = () => {
+    dragged = null
+    clearMark()
+  }
+  timeline.ondrop = (e) => {
+    const id = e.dataTransfer.getData(dragType)
+    if (!id || !timeline.children[Number(id)]) return
+    e.stopPropagation()
+    e.preventDefault()
+    const spot = dropAt(e)
+    clearMark()
+    if (timeline.children[Number(id)] !== dragged) return
+    moveRow(Number(id), spot - Number(Number(id) < spot))
+  }
 }
-timeline.ondragover = (e) => {
-  if (!e.dataTransfer.types.includes('application/x-prompi')) return
-  e.preventDefault()
-  clearMark()
-  const rect = timeline.getBoundingClientRect()
-  if (e.clientY < rect.top + 32) timeline.scrollTop -= 18
-  if (e.clientY > rect.bottom - 32) timeline.scrollTop += 18
-  dropAt(e)
-}
-timeline.ondragleave = document.ondragend = clearMark
-timeline.ondrop = (e) => {
-  const id = e.dataTransfer.getData('application/x-prompi')
-  if (!id) return
-  e.stopPropagation()
-  e.preventDefault()
-  const spot = dropAt(e)
-  clearMark()
-  reorder(id, spot - Number(set.songs.findIndex((s) => s.id === id) < spot))
-}
+enableOrdering(timeline, (from, to) => reorder(set.songs[from].id, to))
 
 function select(id) {
   play(false)
@@ -346,17 +418,33 @@ function select(id) {
   save()
 }
 function render() {
+  chapters = fullShow ? chaptersFor(show) : []
+  currentChapter = -1
   list()
   timeline.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
   const s = active()
-  $('current').textContent = s?.title || 'No song selected'
+  $('current').textContent = s?.title || (fullShow ? 'Full Show' : 'No song selected')
+  $('edit').title = fullShow ? 'Edit live script' : 'Edit song'
+  $('sections').disabled = !s
+  if (!s) sectionPanel.hidePopover()
+  sectionChapter = null
+  $('seek').setAttribute('aria-label', fullShow ? 'Show position' : 'Song position')
+  $('empty').querySelector('h2').textContent = fullShow
+    ? 'One script for the whole show'
+    : 'Add your first song'
+  $('empty').querySelector('p').textContent = fullShow
+    ? 'Drop one text file, PDF or image here, or write in the sidebar.'
+    : 'Drop PDFs, images or text files here or start writing.'
+  $('first').innerHTML = fullShow ? icon('folder-open') + 'Open file' : icon('plus') + 'New song'
+  if (fullShow) updateEditor()
   $('empty').hidden = !!s
   for (const id of ['edit', 'toggle', 'stage', 'seek', 'speed', 'slower', 'faster', 'up', 'down'])
     $(id).disabled = !s
   $('pdfView').hidden = !s?.pages
-  $('pdfView').textContent = inPageView(s) ? 'PDF ▾' : 'Text ▾'
-  $('pdfView').title = 'Choose PDF pages or editable text'
-  preview.script(s?.text, inPageView(s) ? s.pages : null)
+  $('pdfView').textContent = inPageView(s) ? (s.image ? 'Image ▾' : 'PDF ▾') : 'Text ▾'
+  $('pdfView').title = 'Choose original view or editable text'
+  promptText = fullShow && s ? showTextForReader(s.text) : (s?.text ?? null)
+  preview.script(promptText, inPageView(s) ? s.pages : null, s?.pageChapters)
   $('markers').replaceChildren()
   const rows = $('lyrics').children
   for (let i = 1; i < rows.length; i++) {
@@ -365,12 +453,14 @@ function render() {
     mark.style.left = (i / rows.length) * 100 + '%'
     $('markers').append(mark)
   }
+  renderChapters()
   updateRate()
   layout()
   playButtons()
 }
 function layout() {
-  preview.layout(outputId === null ? prefs : { ...prefs, mirror: false, flip: false, safeArea: 0 })
+  const view = readerPrefs()
+  preview.layout(outputId === null ? view : { ...view, mirror: false, flip: false, safeArea: 0 })
   updateGlass()
   $('seek').max = preview.end
   paint(false)
@@ -382,6 +472,8 @@ function paint(send = true) {
   const now = timestamp()
   while (steps.length && now >= steps[0].at + stepDuration) steps.shift()
   const line = preview.paint(displayedLine(position, steps, now))
+  if (fullShow) trackChapter(line)
+  if (sectionPanel.matches(':popover-open')) trackSection(line)
   $('seek').value = line
   $('seek').style.setProperty('--done', (end ? (line / end) * 100 : 0) + '%')
   const time = clock((line * 60) / (active()?.speed || 1))
@@ -441,11 +533,21 @@ function changeRate(value, persist = true) {
   active().speed = clamp(value, 4, 90)
   updateRate()
   list()
+  if (fullShow) {
+    for (const [i, c] of chapters.entries())
+      chapterList.children[i].querySelector('.duration').textContent = clock(
+        (c.length * 60) / show.speed,
+      )
+  }
   paint()
   if (persist) save()
 }
 function run(action) {
   if (!active()) return
+  if (fullShow && (action === 'prev' || action === 'next')) {
+    cueChapter(currentChapter + (action === 'prev' ? -1 : 1))
+    return
+  }
   const i = index()
   switch (action) {
     case 'toggle':
@@ -499,15 +601,31 @@ reader.onwheel = (e) => {
 }
 function workspace(tv) {
   document.body.classList.remove('collapsed')
-  $('setPanel').hidden = tv
+  document.body.classList.toggle('fullShow', fullShow && !tv)
+  $('setPanel').hidden = tv || fullShow
+  $('showPanel').hidden = tv || !fullShow
+  $('scripts').multiple = !fullShow
   $('broadcast').hidden = !tv
-  $('setTab').setAttribute('aria-pressed', !tv)
+  $('setTab').setAttribute('aria-pressed', !tv && !fullShow)
+  $('showTab').setAttribute('aria-pressed', !tv && fullShow)
   $('tvTab').setAttribute('aria-pressed', tv)
   $('orientation').setAttribute('aria-expanded', tv)
   if (tv) api.displays().catch(report)
-  else timeline.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
+  else if (!fullShow) timeline.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
 }
-$('setTab').onclick = () => workspace(false)
+function switchScript(toShow) {
+  if (fullShow === toShow) return workspace(false)
+  play(false)
+  if (fullShow) showPosition = position
+  else setPosition = position
+  fullShow = toShow
+  jumpTo(fullShow ? showPosition : setPosition)
+  workspace(false)
+  render()
+  save()
+}
+$('setTab').onclick = () => switchScript(false)
+$('showTab').onclick = () => switchScript(true)
 $('tvTab').onclick = () => workspace(true)
 $('orientation').onclick = () => {
   workspace($('broadcast').hidden || document.body.classList.contains('collapsed'))
@@ -590,6 +708,7 @@ function showBar() {
   }, 1900)
 }
 function setStage(on, notify = true) {
+  sectionPanel.hidePopover()
   stage = on
   document.body.classList.toggle('stage', stage)
   document.body.classList.remove('moving')
@@ -741,8 +860,8 @@ updateButton.onclick = async () => {
     $('updateCancel').hidden = $('updateProgress').hidden = true
   }
 }
-function popup(heading, fields, confirm, submit) {
-  play(false)
+function popup(heading, fields, confirm, submit, keepPlaying = false) {
+  if (!keepPlaying) play(false)
   $('heading').textContent = heading
   $('fields').innerHTML = fields
   $('confirm').textContent = confirm
@@ -756,11 +875,401 @@ $('close').onclick = () => modal.close()
 modal.onclose = () => {
   listening = null
 }
+
+// One operator panel follows the current song in every workspace. Only the
+// reordered script and its adjusted clock are sent to the performer.
+const sectionPanel = $('sectionPanel')
+const sectionList = $('sectionList')
+let sectionChapter, sections, currentSection
+
+function trackSection(line) {
+  const s = active()
+  if (!s) return
+  const chapter = fullShow ? chapters[currentChapter] : null
+  if (!sectionChapter || (fullShow && sectionChapter !== chapter)) {
+    sectionChapter =
+      chapter ??
+      (inPageView(s) ? chaptersFor(s)[0] : { title: s.title, start: 0, length: songLength(s) })
+    sections = sectionsFor(s, sectionChapter)
+    $('sectionSong').textContent = sectionChapter.title
+    currentSection = -2
+    sectionList.replaceChildren()
+    for (const [i, part] of sections.entries()) {
+      const row = document.createElement('div')
+      row.className = 'track'
+      row.draggable = true
+      row.innerHTML =
+        icon('grip-vertical') +
+        '<button class="pick"><span class="num"></span><span class="trackname"></span></button>'
+      row.querySelector('.num').textContent = pad(i + 1)
+      row.querySelector('.trackname').textContent = part.title
+      const pick = row.querySelector('.pick')
+      pick.title = 'Cue ' + part.title
+      pick.onclick = () => {
+        jumpTo(part.start)
+        paint()
+      }
+      for (const [glyph, title, target] of [
+        ['corner-down-right', 'Play next', () => currentSection + Number(i > currentSection)],
+        ['arrow-up', 'Move up', () => i - 1],
+        ['arrow-down', 'Move down', () => i + 1],
+      ]) {
+        const button = document.createElement('button')
+        button.innerHTML = icon(glyph)
+        button.title = title
+        button.disabled = !sections[target()]
+        button.onclick = () => reorderSection(i, target())
+        row.append(button)
+      }
+      sectionList.append(row)
+    }
+  }
+  const index = chapterAt(sections, line)
+  if (currentSection === index) return
+  currentSection = index
+  for (const [i, row] of [...sectionList.children].entries()) {
+    row.classList.toggle('active', i === index)
+    row.querySelector('[title="Play next"]').disabled = i === index || i === index + 1
+  }
+  if (!sectionList.matches(':hover, :focus-within'))
+    sectionList.children[index]?.scrollIntoView({ block: 'nearest' })
+}
+sectionPanel.addEventListener('beforetoggle', (event) => {
+  if (event.newState !== 'open') return
+  sectionChapter = null
+  trackSection(Number($('seek').value))
+})
+sectionPanel.ontoggle = () => {
+  if (sectionPanel.matches(':popover-open'))
+    sectionList.children[currentSection]?.scrollIntoView({ block: 'nearest' })
+  else sectionList.replaceChildren()
+}
+function pendingDraft() {
+  if (!fullShow || $('revertShow').disabled) return false
+  notice('Apply or revert the draft before changing sections.')
+  return true
+}
+function commitSections(next) {
+  if (fullShow) return commitChapters(next)
+  jumpTo(next)
+  render()
+  save()
+}
+function reorderSection(from, to) {
+  if (from === to || pendingDraft()) return
+  commitSections(moveSection(active(), sectionChapter, from, to, position))
+}
+enableOrdering(sectionList, reorderSection)
+$('markSection').onclick = () => {
+  if (pendingDraft()) return
+  const s = active()
+  const mark = Number($('seek').value)
+  const chapter = sectionChapter
+  sectionPanel.hidePopover()
+  if (mark >= preview.end) return notice('Move the guide before the end to mark a section.')
+  popup(
+    'Mark section',
+    '<label>Section name<input id="sectionName" placeholder="Verse 1, Chorus, Bridge…" required pattern=".*\\S.*" autofocus></label><p>Marks the reading line from when you opened this dialog.</p>',
+    'Apply live',
+    () => {
+      const name = $('sectionName').value.trim()
+      if (inPageView(s)) {
+        if (!markPage(s, mark, 'section', name)) return notice('Choose a point inside the section.')
+        commitSections(position)
+      } else {
+        const rows = lines(s.text)
+        const at = Math.max(chapter.start + Number(!!chapter.marked), Math.floor(mark))
+        const replace = /^\[.+\]$/.test(rows[at]?.trim())
+        rows.splice(at, Number(replace), '[' + name + ']')
+        s.text = rows.join('\n')
+        commitSections(!replace && position >= at ? position + 1 : position)
+      }
+      requestAnimationFrame(() => sectionPanel.showPopover())
+    },
+    true,
+  )
+}
+
+// Keep the draft private until the operator sends a complete change to the stage.
+const showText = $('showText')
+const showTitle = $('showTitle')
+const appliedText = () => (show?.text ?? '').replace(/\r\n?/g, '\n')
+const chapterList = $('chapters')
+function trackChapter(line) {
+  const i = chapterAt(chapters, line)
+  if (i === currentChapter) return
+  chapterList.children[currentChapter]?.classList.remove('active')
+  currentChapter = i
+  const row = chapterList.children[i]
+  if (!row) return
+  row.classList.add('active')
+  if (!chapterList.matches(':hover, :focus-within')) row.scrollIntoView({ block: 'nearest' })
+  $('following').textContent = chapters[i + 1]?.title ?? 'End of show'
+  for (const id of ['prev', 'stagePrev']) $(id).disabled = !i
+  for (const id of ['next', 'stageNext']) $(id).disabled = i === chapters.length - 1
+}
+function cueChapter(i) {
+  if (!chapters[i]) return
+  jumpTo(chapters[i].start)
+  paint()
+}
+function renderChapters() {
+  $('chapterCount').textContent = chapters.length
+  chapterList.replaceChildren()
+  const length = show && fullShow ? songLength(show) : 0
+  for (const [i, chapter] of chapters.entries()) {
+    const row = document.createElement('div')
+    row.className = 'track'
+    row.draggable = true
+    row.innerHTML =
+      icon('grip-vertical') +
+      '<button class="pick"><span class="num"></span><span class="trackname"></span><span class="duration"></span></button><button class="more" title="Chapter options">' +
+      icon('ellipsis') +
+      '</button>'
+    row.querySelector('.num').textContent = pad(i + 1)
+    row.querySelector('.trackname').textContent = chapter.title
+    row.querySelector('.duration').textContent = clock((chapter.length * 60) / show.speed)
+    row.querySelector('.pick').title = 'Cue ' + chapter.title
+    row.querySelector('.pick').onclick = () => cueChapter(i)
+    row.querySelector('.more').onclick = (e) => chapterMenu(e.currentTarget, i)
+    row.oncontextmenu = (e) => {
+      e.preventDefault()
+      chapterMenu(row, i)
+    }
+    chapterList.append(row)
+    if (i) {
+      const mark = document.createElement('i')
+      mark.className = 'chapterMark'
+      mark.style.left = (chapter.start / length) * 100 + '%'
+      $('markers').append(mark)
+    }
+  }
+}
+function chapterMenu(anchor, i) {
+  choices(anchor, [
+    ['pencil', 'Rename chapter', () => editChapter(i)],
+    [
+      'corner-down-right',
+      'Play next',
+      () => reorderChapter(i, currentChapter + Number(i > currentChapter)),
+      i === currentChapter || i === currentChapter + 1,
+    ],
+    ['arrow-up', 'Move up', () => reorderChapter(i, i - 1), !i],
+    ['arrow-down', 'Move down', () => reorderChapter(i, i + 1), i === chapters.length - 1],
+  ])
+}
+function commitChapters(next) {
+  jumpTo(next)
+  resetEditor()
+  render()
+  save()
+}
+function reorderChapter(from, to) {
+  if (from === to) return
+  if (!$('revertShow').disabled) return notice('Apply or revert your draft before moving songs.')
+  commitChapters(moveChapter(show, from, to, position))
+}
+enableOrdering(chapterList, reorderChapter)
+$('chapterToggle').onclick = () => {
+  chapterList.hidden = !chapterList.hidden
+  $('chapterToggle').setAttribute('aria-expanded', !chapterList.hidden)
+  if (!chapterList.hidden)
+    chapterList.children[currentChapter]?.scrollIntoView({ block: 'nearest' })
+}
+$('addChapter').onclick = () => editChapter()
+function editChapter(index) {
+  if (!$('revertShow').disabled && (show || showText.value.trim()))
+    return notice('Apply or revert your draft before changing chapters.')
+  const pageView = inPageView(show)
+  const chapter = chapters[index]
+  // Capture the requested mark before the operator types a name during playback.
+  const mark = Number($('seek').value)
+  const text = appliedText()
+  const cursor =
+    text.slice(text.length - text.trimStart().length, showText.selectionStart).split('\n').length -
+    1
+  const locations =
+    chapter || !show
+      ? ''
+      : pageView
+        ? '<p>Mark the reading line in this view. The text view has its own chapters.</p>'
+        : '<label>Song starts<select id="chapterLocation"><option value="guide">At the reading line</option><option value="cursor">At the editor cursor</option><option value="end">At the end of the script</option></select></label>'
+  popup(
+    chapter ? 'Rename chapter' : 'Add song chapter',
+    '<label>Song title<input id="chapterName" required pattern=".*\\S.*" autofocus></label>' +
+      locations,
+    chapter ? 'Rename' : 'Apply live',
+    () => {
+      const title = $('chapterName').value.trim()
+      if (pageView) {
+        const i = chapter ? index : chapterAt(chapters, mark)
+        const at = chapter ? chapter.start : mark
+        if (
+          (!chapter && chapters.length > 1 && at - chapters[i].start < 1e-6) ||
+          !markPage(show, at, 'title', title)
+        ) {
+          notice('Move the guide inside a song to mark a new chapter.')
+          return false
+        }
+        return commitChapters(position)
+      }
+      const rows = show ? lines(text) : []
+      const location = $('chapterLocation')?.value
+      const start =
+        chapter?.start ??
+        (location === 'end'
+          ? rows.length
+          : location === 'cursor'
+            ? Math.min(cursor, rows.length)
+            : Math.floor(mark))
+      const replace = chapters.some((c) => c.start === start && c.marked)
+      if (replace && !chapter) {
+        notice('A chapter already starts here. Choose another line.')
+        return false
+      }
+      rows.splice(start, Number(replace), '# ' + title)
+      const script = rows.join('\n')
+      const next =
+        !replace && start <= position && start < rows.length - 1 ? position + 1 : position
+      if (!show) show = song(showTitle.value.trim() || 'Untitled show', script)
+      else show.text = script
+      commitChapters(next)
+      if (start === rows.length - 1)
+        requestAnimationFrame(() => {
+          showText.focus()
+          showText.setSelectionRange(script.length, script.length)
+          showText.scrollTop = showText.scrollHeight
+        })
+    },
+    true,
+  )
+  $('chapterName').value = chapter?.title ?? ''
+  if ($('chapterLocation') && chapters.some((c) => c.marked && c.start === Math.floor(mark)))
+    $('chapterLocation').value = 'end'
+  $('chapterName').select()
+}
+
+function updateEditor() {
+  const changed = showText.value !== appliedText()
+  const pending = changed || showTitle.value !== (show?.title ?? '')
+  const pages = inPageView(show)
+  $('revertShow').disabled = !pending
+  $('applyShow').disabled = !pending || (!showText.value.trim() && !show?.pages)
+  $('exportShow').disabled = !show || pending
+  $('findLine').disabled = !showText.value.trim() || !show
+  $('showHint').classList.toggle('pending', pending)
+  $('showHint').textContent = pending
+    ? pages && changed && showText.value.trim()
+      ? 'Apply to switch to text at roughly the same point in the show.'
+      : 'Private draft. Apply to update the prompter and save.'
+    : pages && !show.text.trim()
+      ? 'No text detected. Type a transcript here to switch to text.'
+      : pages
+        ? 'Page and text chapters are separate. Apply edits to switch to text.'
+        : 'Start a song with # and its title. Use [Verse] for cues.'
+}
+function resetEditor() {
+  showTitle.value = show?.title ?? ''
+  showText.value = appliedText()
+  updateEditor()
+}
+function textPosition(text) {
+  if (inPageView(show)) return (position / preview.end) * lines(text).length
+  return editedPosition(show.text, text, position)
+}
+function findLine() {
+  workspace(false)
+  showText.focus()
+  if (!show || !showText.value.trim()) return
+  const text = showText.value
+  const rows = lines(text)
+  const i = Math.min(rows.length - 1, Math.floor(textPosition(text)))
+  const start =
+    text.length - text.trimStart().length + rows.slice(0, i).join('\n').length + Number(i > 0)
+  showText.setSelectionRange(start, start + rows[i].length)
+  // Chromium can leave a programmatic selection offscreen. Measure preceding
+  // wrapped lines at the actual editor width, including its scrollbar.
+  const measure = document.createElement('div')
+  const style = getComputedStyle(showText)
+  Object.assign(measure.style, {
+    position: 'fixed',
+    visibility: 'hidden',
+    top: '0',
+    width: showText.clientWidth + 'px',
+    padding: style.padding,
+    font: style.font,
+    letterSpacing: style.letterSpacing,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'break-word',
+  })
+  measure.textContent = text.slice(0, start)
+  const target = document.createElement('span')
+  target.textContent = '\u200b'
+  measure.append(target)
+  document.body.append(measure)
+  const scroll = target.offsetTop - showText.clientHeight / 3
+  measure.remove()
+  requestAnimationFrame(() => {
+    showText.scrollTop = scroll
+  })
+}
+showText.oninput = showTitle.oninput = updateEditor
+$('findLine').onclick = findLine
+$('revertShow').onclick = resetEditor
+$('applyShow').title = api.mac ? 'Apply live (⌘ Enter)' : 'Apply live (Ctrl Enter)'
+$('applyShow').onclick = () => {
+  const text = showText.value
+  const title = showTitle.value.trim() || 'Untitled show'
+  if (!show) show = song(title, text)
+  else if (text !== appliedText()) {
+    const useText = !!text.trim()
+    const next = useText ? textPosition(text) : position / preview.end
+    show.text = text
+    if (show.pages) show.useText = useText
+    jumpTo(useText ? next : next * songLength(show))
+  }
+  show.title = showTitle.value = title
+  render()
+  save()
+}
+function openShow(next, fromCurrent = false) {
+  function load() {
+    if (!fromCurrent) play(false)
+    if (!fullShow) setPosition = position
+    fullShow = true
+    show = next
+    if (!fromCurrent) jumpTo(0)
+    resetEditor()
+    workspace(false)
+    render()
+    save()
+    if (!show) showText.focus()
+  }
+  if (!show && !showTitle.value && !showText.value) return load()
+  popup(
+    'Replace Full Show?',
+    '<p id="showSummary"></p><p>This replaces the current show and any private draft. Export first to keep a copy. Your setlist stays intact.</p>',
+    'Replace',
+    load,
+    true,
+  )
+  $('showSummary').textContent = next ? 'Open ' + next.title : 'Start a blank show'
+}
+$('newShow').onclick = () => openShow()
+$('exportShow').onclick = async () => {
+  try {
+    if (await api.export(show.title, JSON.stringify(showFile(show), null, 2)))
+      notice('Show exported')
+  } catch (error) {
+    report(error)
+  }
+}
+
 function edit(s) {
   popup(
     s ? 'Edit song' : 'New song',
     `<label>Song title<input id="name" required pattern=".*\\S.*" autofocus></label>
-    ${s?.pages ? '<p>Edits affect the text view only. Check the wording and line breaks before performing. The PDF pages stay intact.</p>' : ''}
+    ${s?.pages ? '<p>Edits affect the text view only. Check the wording and line breaks before performing. Original pages stay intact.</p>' : ''}
     <label>Lyrics or script<textarea id="text" placeholder="Use [Verse 1] or [Chorus] for highlighted cues." ${s?.pages ? '' : 'required'}></textarea></label>`,
     s ? 'Save changes' : 'Add to setlist',
     () => {
@@ -782,23 +1291,32 @@ function edit(s) {
   $('name').value = s?.title || ''
   $('text').value = s?.text || ''
 }
-$('edit').onclick = () => edit(active())
+$('edit').onclick = () => (fullShow ? findLine() : edit(active()))
 $('pdfView').onclick = () => {
   const s = active()
   const switchView = (useText) => {
+    const progress = position / preview.end
     s.useText = useText
-    select(s.id)
+    if (!fullShow) return select(s.id)
+    jumpTo(progress * songLength(s))
+    render()
+    save()
   }
   choices($('pdfView'), [
-    ['folder-open', 'PDF pages', () => switchView(false), !s.useText],
+    ['folder-open', s.image ? 'Original image' : 'PDF pages', () => switchView(false), !s.useText],
     ['type', 'Editable text', () => switchView(true), s.useText || !s.text.trim()],
-    ['pencil', s.text.trim() ? 'Review text' : 'Add text manually', () => edit(s)],
+    ['pencil', s.text.trim() ? 'Review text' : 'Add text manually', () => $('edit').click()],
   ])
 }
-$('add').onclick = $('first').onclick = () => edit()
+$('add').onclick = $('first').onclick = () => (fullShow ? $('scripts').click() : edit())
 function songMenu(anchor, s, i) {
   choices(anchor, [
     ['pencil', 'Edit song', () => edit(s)],
+    [
+      'audio-lines',
+      'Open in Full Show',
+      () => openShow({ ...s, id: crypto.randomUUID() }, s.id === selected),
+    ],
     [
       'corner-down-right',
       'Play next',
@@ -860,12 +1378,54 @@ function nameSet(fresh = false) {
     $('name').select()
   }
 }
+function openSetAsShow(source) {
+  if (!source.songs.length || source.songs.some((s) => !s.text.trim()))
+    return notice(
+      'Each song needs text to make a continuous script. Add transcripts for scans or images.',
+    )
+  const script = source.songs.map((s) => '# ' + s.title + '\n' + s.text.trim()).join('\n\n')
+  openShow(song(source.title, script, source.songs[0].speed))
+}
+function updateBanner() {
+  const image = $('bannerImage')
+  if (!set.banner) image.removeAttribute('src')
+  else if (image.getAttribute('src') !== set.banner) image.src = set.banner
+}
+$('bannerFile').onchange = async (event) => {
+  const [file] = event.target.files
+  event.target.value = ''
+  if (!file) return
+  if (!imageFile.test(file.name)) return notice('Choose a supported image for the banner.')
+  const destination = set
+  const previous = set.banner
+  try {
+    const { src } = await importImage(file, 1200)
+    if (set !== destination || set.banner !== previous) return
+    set.banner = src
+    updateBanner()
+    save()
+  } catch (error) {
+    report(error)
+  }
+}
+function resetBanner() {
+  delete set.banner
+  updateBanner()
+  save()
+}
 $('title').onclick = () => nameSet()
 $('files').onclick = () =>
   choices($('files'), [
     ['pencil', 'Rename setlist', () => nameSet()],
+    [
+      'upload',
+      set.banner ? 'Change banner image…' : 'Choose banner image…',
+      () => $('bannerFile').click(),
+    ],
+    ...(set.banner ? [['rotate-ccw', 'Restore default banner', resetBanner]] : []),
     ['folder-plus', 'New setlist', () => nameSet(true)],
     ['folder-open', 'Open setlist…', () => $('project').click()],
+    ['audio-lines', 'Copy lyrics to Full Show', () => openSetAsShow(set), !set.songs.length],
     [
       'download',
       'Export setlist…',
@@ -892,8 +1452,21 @@ $('files').onclick = () =>
 async function importFiles(files) {
   if (!files.length) return
   try {
+    const asShow = fullShow
+    const destination = active()
+    const originalSet = set
+    function checkDestination() {
+      if (asShow !== fullShow || originalSet !== set || (asShow && destination !== show))
+        throw Error('The workspace changed during import. Please open the file again.')
+    }
+    if (asShow && files.length !== 1) throw Error('Choose one file for Full Show.')
     if (files.length === 1 && /\.prompi$/i.test(files[0].name)) {
       const next = readSet(JSON.parse(await files[0].text()))
+      checkDestination()
+      if (next.mode === 'show' || asShow) {
+        if (next.songs.length !== 1) return openSetAsShow(next)
+        return openShow(next.songs[0])
+      }
       popup(
         'Open setlist?',
         '<p id="summary"></p><p>This replaces your current autosave. Export the current set first if you want a permanent copy.</p>',
@@ -903,10 +1476,9 @@ async function importFiles(files) {
       $('summary').textContent = next.title + ' · ' + next.songs.length + ' songs'
       return
     }
-    if (files.some((f) => !/\.(txt|md|text|pdf)$/i.test(f.name)))
-      throw Error('Choose PDFs, text files or a single Prompi setlist.')
+    if (files.some((f) => !/\.(txt|md|text|pdf)$/i.test(f.name) && !imageFile.test(f.name)))
+      throw Error('Choose PDFs, images, text files or a single Prompi file.')
     const additions = []
-    const destination = set
     for (const f of files) {
       const title = f.name.replace(/\.[^.]+$/, '').trim() || 'Untitled'
       if (/\.pdf$/i.test(f.name)) {
@@ -914,11 +1486,16 @@ async function importFiles(files) {
         const { pages, text } = await importPDF(f, (page, count) =>
           notice('Preparing ' + title + ' · ' + page + ' / ' + count, 30000),
         )
-        additions.push({ ...song(title, text), pages })
+        additions.push({ ...song(title, text), pages, useText: asShow && !!text.trim() })
+      } else if (imageFile.test(f.name)) {
+        additions.push({ ...song(title, ''), pages: [await importImage(f)], image: true })
       } else additions.push(song(title, await f.text()))
     }
-    if (destination !== set)
-      throw Error('The setlist changed during import. Import again into the current set.')
+    checkDestination()
+    if (asShow) {
+      $('toast').hidePopover()
+      return openShow(additions[0])
+    }
     if (additions.some((s) => s.pages)) set.version = 2
     set.songs.push(...additions)
     if (!active()) select(additions[0].id)
@@ -927,7 +1504,7 @@ async function importFiles(files) {
       save()
       timeline.scrollTop = timeline.scrollHeight
     }
-    const noText = additions.some((s) => s.pages && !s.text)
+    const noText = additions.some((s) => s.pages && !s.image && !s.text)
     notice(
       'Imported ' +
         additions.length +
@@ -939,7 +1516,7 @@ async function importFiles(files) {
     report(e)
   }
 }
-$('import').onclick = () => $('scripts').click()
+$('import').onclick = $('openShow').onclick = () => $('scripts').click()
 for (const id of ['scripts', 'project'])
   $(id).onchange = (e) => {
     importFiles([...e.target.files])
@@ -963,7 +1540,9 @@ $('format').onclick = () => {
     `<div class="options appearance">
     ${
       pages
-        ? '<label>Invert PDF colors<input id="darkPaper" type="checkbox"></label>'
+        ? active().image
+          ? '<label>Invert image colors<input id="invertImage" type="checkbox"></label>'
+          : '<label>Invert PDF colors<input id="darkPaper" type="checkbox"></label>'
         : `
     <label for="size">Text size <output id="px"></output></label><input id="size" type="range" min="24" max="120">
     <label>Center text<input id="centered" type="checkbox"></label>`
@@ -971,7 +1550,12 @@ $('format').onclick = () => {
     <label for="height">Reading line <output id="percent"></output></label><input id="height" type="range" min="15" max="70">
     <label class="master">Show guide<input id="showGuide" type="checkbox"></label>
     <fieldset id="appearance">
+      <label>Arrows only<input id="arrowsOnly" type="checkbox"></label>
       <label>Arrows<input id="arrows" type="checkbox"></label>
+      <label>Arrow color<input id="arrowColor" type="color"></label>
+      <label for="arrowSize">Arrow size <output id="arrowPx"></output></label>
+      <input id="arrowSize" type="range" min="10" max="60" step="2">
+      <fieldset id="bandSettings">
       <label>Guide color<input id="guideColor" type="color"></label>
       <label for="bandHeight">Guide height <output id="bandPercent"></output></label>
       <input id="bandHeight" type="range" min="50" max="200" step="5">
@@ -985,6 +1569,7 @@ $('format').onclick = () => {
       </select></label>
       <label for="thickness">Border width <output id="stroke"></output></label>
       <input id="thickness" type="range" min="1" max="8">
+      </fieldset>
     </fieldset>
     <button type="button" id="resetGuide">Reset guide</button></div>`,
   )
@@ -1000,6 +1585,10 @@ $('format').onclick = () => {
     $('percent').textContent = prefs.guide + '%'
     $('bandPercent').textContent = prefs.bandHeight + '%'
     $('appearance').disabled = !prefs.showGuide
+    $('bandSettings').disabled = prefs.arrowsOnly
+    $('arrows').parentElement.hidden = prefs.arrowsOnly
+    $('arrowSize').disabled = $('arrowColor').disabled = !prefs.arrowsOnly && !prefs.arrows
+    $('arrowPx').textContent = prefs.arrowSize + ' px'
     $('intensity').disabled = !prefs.highlight
     $('thickness').disabled = prefs.border === 'none'
     $('alpha').textContent = prefs.intensity + '%'
@@ -1157,16 +1746,29 @@ $('controls').onclick = () => {
       bindings = { ...(id === 'default' ? defaults : solo) }
       listening = null
       $('signal').textContent =
-        id === 'solo' ? 'First pedal plays or pauses. Second cues the next song.' : 'Defaults restored'
+        id === 'solo'
+          ? 'First pedal plays or pauses. Second cues the next song.'
+          : 'Defaults restored'
       controls()
       save()
     }
 }
 document.addEventListener('keydown', (e) => {
   if (settings.open) return
+  if (e.target === showText || e.target === showTitle) {
+    if (!e.isComposing && e.code === 'Escape') e.target.blur()
+    if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.code === 'Enter') {
+      e.preventDefault()
+      $('applyShow').click()
+      e.target.blur()
+    }
+    return
+  }
   if ($('composer').matches(':popover-open') || $('screens').matches(':popover-open')) return
-  if (e.code === 'Space' && e.target.matches('#broadcast input[type=checkbox]:focus-visible')) return
+  if (e.code === 'Space' && e.target.matches('#broadcast input[type=checkbox]:focus-visible'))
+    return
   if (e.code === 'Escape') {
+    if (sectionPanel.matches(':popover-open') || (modal.open && !listening)) return
     if (listening) {
       e.preventDefault()
       listening = null
@@ -1204,7 +1806,8 @@ document.addEventListener('keydown', (e) => {
     return
   if (!modal.open && !Object.hasOwn(bindings, e.code)) return
   e.preventDefault()
-  if (e.repeat && (modal.open || !['faster', 'slower', 'down', 'up'].includes(bindings[e.code]))) return
+  if (e.repeat && (modal.open || !['faster', 'slower', 'down', 'up'].includes(bindings[e.code])))
+    return
   input(e.code)
 })
 // Mouse clicks must not leave a focused button that consumes the next pedal press.
@@ -1216,7 +1819,10 @@ try {
   if (data) {
     set = readSet(data.set)
     selected = (set.songs[data.index] || set.songs[0])?.id
+    if (data.show) show = readSet(data.show).songs[0]
+    fullShow = !!data.fullShow
     prefs = { ...prefs, ...data.prefs }
+    prefs.arrowColor = data.prefs?.arrowColor ?? prefs.guideColor
     prefs.mirror = !!prefs.mirror
     prefs.flip = !!prefs.flip
     prefs.safeArea = clamp(Math.round(Number(prefs.safeArea)) || 0, 0, 10)
@@ -1224,8 +1830,13 @@ try {
   }
 } catch {
   autoSave = false
-  notice('Could not read the last session. Autosave disabled to preserve it. Export your work.', 10000)
+  notice(
+    'Could not read the last session. Autosave disabled to preserve it. Export your work.',
+    10000,
+  )
 }
 showOutputState()
+resetEditor()
+workspace(false)
 render()
 if (prefs.midi) setupMidi()

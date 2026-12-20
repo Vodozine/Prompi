@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  chaptersFor,
+  moveChapter,
+  pageSlices,
+  showTextForReader,
+  markPage,
+  sectionsFor,
+  moveSection,
+} from '../ui/chapters.mjs'
+import {
   defaults,
   demo,
   lines,
@@ -11,7 +20,121 @@ import {
   displayedLine,
   stepDuration,
   songLength,
+  editedPosition,
+  showFile,
 } from '../ui/model.mjs'
+
+test('live script edits track insertions, removals and replacements around the reading line', () => {
+  const script = 'one\ntwo\nthree\nfour'
+  assert.equal(editedPosition(script, 'new\n' + script, 2.35), 3.35)
+  assert.equal(editedPosition(script, 'one\nthree\nfour', 2.5), 1.5)
+  assert.equal(editedPosition(script, 'one\ntwo\nchanged\nfour', 2.5), 2.5)
+  assert.equal(editedPosition(script, 'one\ntwo\nfour', 2.5), 2)
+  assert.equal(editedPosition(script, 'new\n' + script + '\nend', 2.5), 3.5)
+  assert.equal(editedPosition(script, script + '\nmore', 0), 0)
+})
+
+test('setlist banners are optional embedded images and cannot point to external files', () => {
+  const set = demo()
+  assert.equal(readSet(set).banner, undefined)
+  for (const banner of [
+    'https://example.org/banner.jpg',
+    'file:///photo.png',
+    {},
+    'data:text/html,hi',
+  ])
+    assert.throws(() => readSet({ ...set, banner }), /Invalid setlist banner/)
+})
+
+test('a Full Show file holds exactly one script', () => {
+  const file = showFile(demo().songs[0])
+  assert.equal(readSet(file).mode, 'show')
+  assert.throws(() => readSet({ ...file, songs: [] }))
+  assert.throws(() => readSet({ ...file, songs: demo().songs }))
+})
+
+test('chapter moves keep the same lyric and fractional offset, including duplicate song names', () => {
+  const text = '# One\na\n[Verse]\nb\n# Two\nc\n# One\nd\ne'
+  for (let from = 0; from < 3; from++)
+    for (let to = 0; to < 3; to++)
+      for (const line of [1, 3, 5, 7, 8]) {
+        const show = { text }
+        const next = moveChapter(show, from, to, line + 0.25)
+        assert.equal(next % 1, 0.25)
+        assert.equal(lines(show.text)[Math.floor(next)], lines(text)[line])
+        assert.equal(chaptersFor(show).length, 3)
+      }
+  const opening = { title: 'Opening', text: 'First line\n# Finale\nLast line' }
+  assert.equal(moveChapter(opening, 0, 1, 0.5), 3.5)
+  assert.equal(showTextForReader(opening.text), '[Finale]\nLast line\n[Opening]\nFirst line')
+})
+
+test('duplicate choruses move independently with their lyrics, within one song', () => {
+  const show = { text: '# A\n[Verse]\nOne\n\n[Chorus]\nTwo\n\n[Chorus]\nThree\n# B\n[Verse]\nFour' }
+  const [chapter] = chaptersFor(show)
+  assert.equal(moveSection(show, chapter, 2, 0, 8.25), 2.25)
+  assert.equal(
+    show.text,
+    '# A\n[Chorus]\nThree\n\n[Verse]\nOne\n\n[Chorus]\nTwo\n# B\n[Verse]\nFour',
+  )
+  assert.equal(moveSection(show, chapter, 0, 2, 0.5), 0.5)
+  assert.equal(chaptersFor(show)[1].start, 9)
+  const song = { text: 'Lead in\n[Bridge]\nRest' }
+  assert.equal(moveSection(song, chaptersFor(song)[0], 1, 0, 0.3), 3.3)
+  assert.equal(song.text, '[Bridge]\nRest\n[Opening]\nLead in')
+})
+
+test('page sections travel with the song through edits and export', () => {
+  const show = demo().songs[0]
+  show.pages = [{ width: 100, height: 100, src: 'data:image/webp;base64,AAAA' }]
+  markPage(show, 0, 'section', 'Verse')
+  markPage(show, 6, 'section', 'Chorus')
+  markPage(show, 12, 'title', 'Second')
+  markPage(show, 18, 'section', 'End')
+  const [chapter] = chaptersFor(show)
+  assert.equal(moveSection(show, chapter, 1, 0, 7.25), 1.25)
+  assert.equal(moveChapter(show, 0, 1, 1.25), 13.25)
+  const song = readSet(showFile(show)).songs[0]
+  assert.deepEqual(
+    song.pageChapters.map((c) => c.source),
+    [12, 18, 6, 0],
+  )
+  assert.deepEqual(
+    sectionsFor(song, chaptersFor(song)[1]).map((s) => s.title),
+    ['Chorus', 'Verse'],
+  )
+  assert.deepEqual(
+    pageSlices(song.pages, song.pageChapters).map((p) => p.top),
+    [0.5, 0.75, 0.25, 0],
+  )
+})
+
+test('reordering page chapters preserves all source pixels and round-trips the cut points', () => {
+  const show = demo().songs[0]
+  show.pages = [100, 200].map((height) => ({
+    width: 100,
+    height,
+    src: 'data:image/webp;base64,AAAA',
+  }))
+  show.pageChapters = [0, 12, 48].map((source) => ({ title: String(source), source }))
+  assert.equal(moveChapter(show, 1, 0, 26.5), 14.5)
+  const restored = readSet(showFile(show)).songs[0]
+  assert.deepEqual(restored.pageChapters, show.pageChapters)
+  const parts = pageSlices(restored.pages, restored.pageChapters)
+  assert.deepEqual(
+    parts.map((p) => [p.height, p.top, p.bottom]),
+    [
+      [100, 0.5, 1],
+      [200, 0, 0.5],
+      [100, 0, 0.5],
+      [200, 0.5, 1],
+    ],
+  )
+  for (const source of [0, -1, 72, '2', null]) {
+    show.pageChapters[0].source = source
+    assert.throws(() => readSet(showFile(show)))
+  }
+})
 
 test('PDF timing depends on page proportions, while editable text uses actual lines', () => {
   const song = {

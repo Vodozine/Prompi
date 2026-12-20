@@ -1,4 +1,5 @@
 import { clamp, lines, pdfSteps } from './model.mjs'
+import { pageSlices } from './chapters.mjs'
 
 // Apply the optical correction once, after laying out the complete picture.
 export function orientationTransform({ mirror, flip }) {
@@ -17,12 +18,12 @@ export function createReader(root) {
   let pageSteps = 0,
     stepHeight = 0
 
-  function script(text, pages) {
+  function script(text, pages, cuts) {
     lyrics.replaceChildren()
     pageSteps = pages ? pdfSteps(pages) : 0
     lyrics.classList.toggle('pages', !!pages)
     if (pages) {
-      for (const [i, page] of pages.entries()) {
+      for (const [i, page] of pageSlices(pages, cuts).entries()) {
         const img = new Image(page.width, page.height)
         img.alt = 'Page ' + (i + 1)
         img.draggable = false
@@ -30,7 +31,14 @@ export function createReader(root) {
         img.style.aspectRatio = page.width + ' / ' + page.height
         if (i > 1) img.loading = 'lazy'
         img.src = page.src
-        lyrics.append(img)
+        if (page.top > 0 || page.bottom < 1) {
+          const clip = document.createElement('section')
+          clip.style.overflow = 'hidden'
+          clip.style.aspectRatio = page.width + ' / ' + page.height * (page.bottom - page.top)
+          img.style.transform = 'translateY(' + -page.top * 100 + '%)'
+          clip.append(img)
+          lyrics.append(clip)
+        } else lyrics.append(img)
       }
       return
     }
@@ -52,10 +60,15 @@ export function createReader(root) {
     feed.style.transform = orientationTransform(prefs)
     feed.style.scale = prefs.safeArea ? String(1 - prefs.safeArea / 50) : ''
     guide.hidden = !prefs.showGuide || !lyrics.childElementCount
-    guide.classList.toggle('arrows', prefs.arrows)
-    guide.dataset.border = prefs.border
+    guide.classList.toggle('arrows', prefs.arrowsOnly || prefs.arrows)
+    guide.dataset.border = prefs.arrowsOnly ? 'none' : prefs.border
+    guide.style.setProperty('--arrow-color', prefs.arrowColor)
+    guide.style.setProperty('--arrow-size', prefs.arrowSize + 'px')
     guide.style.setProperty('--tint', prefs.guideColor)
-    guide.style.setProperty('--fill', (prefs.highlight ? prefs.intensity : 0) + '%')
+    guide.style.setProperty(
+      '--fill',
+      (!prefs.arrowsOnly && prefs.highlight ? prefs.intensity : 0) + '%',
+    )
     guide.style.setProperty('--stroke', prefs.thickness + 'px')
     guide.style.setProperty('--band', prefs.bandHeight / 100)
     lyrics.classList.toggle('night', !!pageSteps && prefs.darkPaper)

@@ -75,6 +75,10 @@ export function pdfSteps(pages) {
 export const inPageView = (s) => !!s?.pages && !s.useText
 export const songLength = (s) => (inPageView(s) ? pdfSteps(s.pages) : lines(s.text).length)
 
+function embeddedImage(src) {
+  return typeof src === 'string' && /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)
+}
+
 function restoreSong(s) {
   const item = song(s.title, s.text, s.speed)
   if (!('pages' in s)) return item
@@ -83,14 +87,38 @@ function restoreSong(s) {
     const { width, height, src } = page ?? {}
     if (
       ![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 4096) ||
-      typeof src !== 'string' ||
-      !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)
+      !embeddedImage(src)
     ) {
       throw Error('Invalid PDF page.')
     }
     return { width, height, src }
   })
   item.useText = !!s.useText && !!s.text.trim()
+  if (s.image === true) item.image = true
+  if (s.pageChapters !== undefined) {
+    const seen = new Set()
+    const end = pdfSteps(item.pages)
+    if (!Array.isArray(s.pageChapters)) throw Error('Invalid page chapters.')
+    item.pageChapters = s.pageChapters.map(({ title, source, section }, i) => {
+      if (
+        (title !== undefined && (typeof title !== 'string' || !title.trim())) ||
+        (section !== undefined && (typeof section !== 'string' || !section.trim())) ||
+        (!title && (!i || !section)) ||
+        !Number.isFinite(source) ||
+        source < 0 ||
+        source >= end ||
+        seen.has(source)
+      )
+        throw Error('Invalid page chapter.')
+      seen.add(source)
+      return {
+        source,
+        ...(title && { title: title.trim() }),
+        ...(section && { section: section.trim() }),
+      }
+    })
+    if (!seen.has(0)) throw Error('Missing first page chapter.')
+  }
   return item
 }
 
@@ -113,7 +141,43 @@ export function readSet(data) {
   ) {
     throw Error('Invalid or unsupported Prompi setlist.')
   }
-  return { version: data.version, title: data.title, songs: data.songs.map(restoreSong) }
+  const set = { version: data.version, title: data.title, songs: data.songs.map(restoreSong) }
+  if (data.mode === 'show') {
+    if (set.songs.length !== 1) throw Error('Full Show needs exactly one script.')
+    set.mode = 'show'
+  } else if (data.banner !== undefined) {
+    if (!embeddedImage(data.banner)) throw Error('Invalid setlist banner.')
+    set.banner = data.banner
+  }
+  return set
+}
+export function showFile(script) {
+  return { version: script.pages ? 2 : 1, mode: 'show', title: script.title, songs: [script] }
+}
+
+// Keep the fractional progress through a line. Respect unchanged runs first,
+// then look for the closest matching line between separate edits.
+export function editedPosition(before, after, position) {
+  const from = lines(before)
+  const to = lines(after)
+  const i = Math.floor(position)
+  const delta = to.length - from.length
+  let start = 0
+  while (start < from.length && from[start] === to[start]) start++
+  if (i < start || start === from.length) return position
+  let end = from.length
+  while (end > start && end + delta > start && from[end - 1] === to[end + delta - 1]) end--
+  if (i >= end) return position + delta
+  if (end + delta === start) return start
+  let target = clamp(i, start, end + delta - 1)
+  let distance = Infinity
+  for (let j = start; j < end + delta; j++) {
+    if (to[j] === from[i] && Math.abs(j - i) < distance) {
+      target = j
+      distance = Math.abs(j - i)
+    }
+  }
+  return target + (position - i)
 }
 export function lines(text) {
   return text.trim().split(/\r\n?|\n/)

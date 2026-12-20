@@ -1,7 +1,7 @@
 {
   "name": "prompi",
   "productName": "Prompi",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Offline teleprompter and live setlist for solo performers",
   "author": "Prompi contributors",
   "license": "MIT",
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.mjs",
-    "test:desktop": "node --test --test-concurrency=1 tests/desktop.mjs tests/pdf.mjs",
+    "test:desktop": "node --test --test-concurrency=1 tests/desktop.mjs tests/pdf.mjs tests/full-show.mjs",
     "package:mac": "node desktop/package.mjs darwin",
     "package:win": "node desktop/package.mjs win32",
     "installer:win": "npm run package:win && node desktop/installer.mjs",
