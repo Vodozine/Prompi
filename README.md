@@ -7,13 +7,13 @@ An offline desktop teleprompter for live sets on macOS and Windows. Queue a requ
 
 ![Prompi on Windows, showing an example concert set and reading guide](docs/prompi.png)
 
-## Download Prompi 0.4.0
+## Download Prompi 0.5.0
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [Windows setup](https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-0.4.0-Windows-x64-Setup.exe) · unsigned |
-| Mac with Apple silicon | [Mac test build · Apple silicon](https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-mac-arm64.zip) |
-| Mac with an Intel processor | [Mac test build · Intel](https://github.com/Vodozine/Prompi/releases/download/v0.4.0/Prompi-mac-x64.zip) |
+| Windows x64 | [Windows setup](https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-0.5.0-Windows-x64-Setup.exe) · unsigned |
+| Mac with Apple silicon | [Mac test build · Apple silicon](https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-mac-arm64.zip) |
+| Mac with an Intel processor | [Mac test build · Intel](https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-mac-x64.zip) |
 
 ### Installing on Mac
 
@@ -143,7 +143,7 @@ The [desktop workflow](.github/workflows/desktop.yml) runs on master branch push
 
 ### Stable releases
 
-For a stable release, the pushed tag must be the package version prefixed with `v`, for example `v0.4.0`. The desktop workflow runs both platform jobs, compiles Inno Setup from the tested Windows package and prepares a draft GitHub release. Review the Windows x64 setup and both Mac ZIP files before publishing the draft as the latest stable release. Leave the asset names unchanged. Drafts, prereleases, ordinary branch pushes and Actions artifacts stay outside the update channel.
+For a stable release, the pushed tag must be the package version prefixed with `v`, for example `v0.5.0`. The desktop workflow runs both platform jobs, compiles Inno Setup from the tested Windows package and prepares a draft GitHub release. Review the Windows x64 setup and both Mac ZIP files before publishing the draft as the latest stable release. Leave the asset names unchanged. Drafts, prereleases, ordinary branch pushes and Actions artifacts stay outside the update channel.
 
 ## License
 
