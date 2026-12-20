@@ -2,6 +2,9 @@
 
 An offline desktop teleprompter for live sets on macOS and Windows. Queue a request, change the running order, or adjust the pace while the current song keeps scrolling.
 
+> [!NOTE]
+> Prompi is in beta. You may run into bugs, so rehearse with your own displays, pedals and songs before relying on it for a show. Feedback is appreciated: [report a bug or suggest an improvement](https://github.com/Vodozine/Prompi/issues).
+
 ![Prompi on Windows, showing an example concert set and reading guide](docs/prompi.png)
 
 ## Download Prompi 0.4.0

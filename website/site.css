@@ -348,6 +348,18 @@ p {
 .availability span {
   margin: 0 5px;
 }
+.availability b {
+  margin-right: 9px;
+  padding: 3px 9px;
+  border: 1px solid #ffc46a66;
+  border-radius: 99px;
+  background: #ffc46a1a;
+  color: #ffd493;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
 .hero-app {
   position: relative;
   display: block;
@@ -1139,13 +1151,17 @@ dialog::backdrop {
 .platform svg:last-child {
   margin-left: auto;
 }
-#availability a {
+:is(#availability, #beta) a {
   color: var(--blue);
   text-decoration: underline;
 }
-#availability {
+#availability,
+#beta {
   margin: 18px 0;
   color: #c8d5f1;
+}
+#beta {
+  margin-bottom: 4px;
 }
 #lightbox {
   padding: 0;
@@ -1472,7 +1488,7 @@ dialog::backdrop {
     font-size: 13px;
   }
   footer .logo {
-    margin-right: auto;
+    width: 100%;
   }
   footer span {
     order: 4;
