@@ -5,20 +5,28 @@ An offline desktop teleprompter for live sets on macOS and Windows. Queue a requ
 > [!NOTE]
 > Prompi is in beta. You may run into bugs, so rehearse with your own displays, pedals and songs before relying on it for a show. Feedback is appreciated: [report a bug or suggest an improvement](https://github.com/Vodozine/Prompi/issues).
 
-![Prompi on Windows, showing an example concert set and reading guide](docs/prompi.png)
+![Full Show bringing the next song into view under the last lyric](website/images/performance.png)
 
-## Download Prompi 0.5.0
+### New in 0.6.0
+
+- **Continuous play** brings the next song into view while the last line is still on the guide. Keep individual song speeds in Setlist or run one uninterrupted script in Full Show.
+- **Edit show** fills the window with a searchable script and a draggable outline. Mark songs and sections with the mouse, then apply changes when the performer is ready.
+- **Live navigation** lets you jump to a lyric, move a chorus or queue a bridge. Fold the script away to give the running order more room.
+
+[Watch the animated tour](https://vodozine.github.io/Prompi/website/#workflows) · [See the full-window editor](website/images/editor.png)
+
+## Download Prompi 0.6.0
 
 | Platform | Download |
 | --- | --- |
-| Windows x64 | [Windows setup](https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-0.5.0-Windows-x64-Setup.exe) · unsigned |
-| Mac with Apple silicon | [Mac test build · Apple silicon](https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-mac-arm64.zip) |
-| Mac with an Intel processor | [Mac test build · Intel](https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-mac-x64.zip) |
+| Windows x64 | [Windows setup](https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-0.6.0-Windows-x64-Setup.exe) · unsigned |
+| Mac with Apple silicon | [Apple silicon installer](https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-0.6.0-mac-arm64.pkg) · [ZIP](https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-mac-arm64.zip) |
+| Mac with an Intel processor | [Intel installer](https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-0.6.0-mac-x64.pkg) · [ZIP](https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-mac-x64.zip) |
 
 ### Installing on Mac
 
 1. Check **Apple menu → About This Mac**. Choose Apple silicon for an Apple M-series chip or Intel for an Intel processor.
-2. Download the matching ZIP from [Prompi Releases](https://github.com/Vodozine/Prompi/releases). Double-click to unzip, quit any running copy of Prompi and drag **Prompi** to **Applications**.
+2. Quit Prompi. Open the matching unsigned installer and follow the prompts to install in **Applications**. For a manual installation, unzip the matching ZIP and drag **Prompi** to **Applications**.
 3. Open Prompi from Applications. These test builds have no Apple Developer ID or notarization. If macOS cannot verify the developer, dismiss the alert.
 4. Only if you trust this download, open **System Settings → Privacy & Security**. Scroll to **Security**, find Prompi and choose **Open Anyway**. Authenticate and confirm **Open**. The option appears after an attempted launch and may be unavailable on managed Macs.
 
@@ -30,13 +38,19 @@ If macOS reports malware or a damaged app, stop. See [Apple’s guidance on open
 2. Drag songs to reorder them. Right-click a song and choose **Play next** to move it directly after the current song. You can also focus a song and press Alt/Option with Up or Down. The timeline above the list shows relative durations. Select a segment to jump.
 3. Adjust lines per minute separately for each song. Each source line, including a blank or cue, takes the same time. Durations are estimates. Break long paragraphs into short lines for an even pace.
 4. Set text size, alignment and reading height in the type menu. Open [TV & Broadcast](#tv--broadcast) for camera prompters. **Stage mode** fills the current screen for solo use. Choose **Output** for an operator and a separate performer display.
-5. Check a remote in **Controls**. Playback stops at the end of a song. Advancing cues the next one paused so you can speak between songs.
+5. Check a remote in **Controls**. By default, Setlist stops at the end of each song. Advancing manually cues the next one paused so you can speak between songs.
+
+For an uninterrupted set, turn on **Continuous play** below the setlist banner. The next title scrolls in under the last lines of the current song. The title takes one extra step at the outgoing speed. When the first line or page reaches the guide, Prompi switches to that song’s speed. Reordering updates the strip during playback. Prompi stops at the end of the set. Continuous play starts off each time you launch the app.
 
 The current set, control mappings and display preferences autosave locally. Prompi reopens paused at the start of the selected song. **Export setlist** writes a portable `.prompi` file containing the running order, text and speeds. Export before switching sets and again after making changes. The original text files and previous exports stay untouched. **Restore previous set** recovers the last removal or set replacement during the same session.
 
 To personalize a setlist, open the three-dot menu on its banner and select **Choose banner image**. Prompi centers the photo and crops it to fill the banner. A copy travels with the exported setlist. Use **Restore default banner** in the same menu to bring back the waves.
 
 ## Arrange verses and choruses
+
+Click the **playing song** in the setlist, its active chapter in Full Show, or the song title above the reader. Opening the dropdown leaves playback running. Each section shows its first lyric and the time within the song. Click a section to jump, or use **All lyrics** to jump to a specific line. The current section or lyric stays highlighted. Page mode lists marked points instead of lyrics.
+
+Drag a section by its grip in the dropdown, hover for the up and down buttons, or choose **Play next** to put it immediately after the current section. These changes go live immediately. The dropdown stays open and the performer keeps their place. In Full Show, apply or revert any private draft first.
 
 Open **Sections** from the toolbar in Setlist, Full Show or TV, or from the controls in Stage Mode. Each bracketed line such as `[Verse 1]`, `[Chorus]` or `[Bridge]` starts a section. In Full Show, the list follows the current song.
 
@@ -46,7 +60,15 @@ Use **Mark at guide** to name a section in plain lyrics, a PDF or an image. In t
 
 ## Full Show
 
-**Full Show** runs one continuous script. Open a single file, write in the sidebar, or use **Copy lyrics to Full Show** in the setlist menu. That creates a text chapter per song at the first song’s speed. Each song needs a transcript. To work on just one long setlist item, use its **Open in Full Show** action. Your setlist stays separate.
+Choose **Edit show** in the Full Show banner or click the pencil above the reader to fill the window with your script. Drag the divider to resize the outline or hide it with the top-left button. Adjust the editor text size without changing the performer’s view. Prompi remembers the layout.
+
+In the sidebar, click **Live script** to fold away the lyrics and marker tools. Prompi remembers this choice. The active song’s sections stay visible. Click one to jump, drag to reorder, or use **Play next**. Amber draft markers take you to the editor without moving playback. **Apply live** makes the new sections available to cue, even with the script folded.
+
+Click an existing title line and choose **Song**, or use Song on a blank line to name a new song. Click a lyric and choose **Verse**, **Chorus** or **Bridge** to add a marker above it. Verses are numbered within the song. Right-click a line for custom labels and marker removal. In the outline, drag a song to move all its lyrics together, or a section to move it within that song. Undo works with Ctrl/Command + Z.
+
+Use the script outline or search to move around your draft without moving the performer's display. **Done** returns to the sidebar with the draft intact. **Apply live** sends all the changes together and saves them.
+
+**Full Show** always scrolls continuously. In a text script, each song title appears as a mint divider that scrolls into view with the opening lyrics. Open a single file, write in the sidebar, or use **Copy lyrics to Full Show** in the setlist menu. That creates a text chapter per song at the first song’s speed. Each song needs a transcript. To work on just one long setlist item, use its **Open in Full Show** action. Your setlist stays separate.
 
 - Use **+ Song** to mark a chapter at the reading line, at the editor cursor or at the end of the text. A heading such as `# Northern Lights` also starts a chapter. Bracketed cues such as `[Chorus]` stay inside the song.
 - Drag chapters, use **Play next** or move a focused chapter with Alt/Option and an arrow key. The currently playing song keeps its place within the lyrics. Click a chapter to jump there. Previous and next controls, including pedals, jump between chapters. The show scrolls through boundaries without pausing.
@@ -68,7 +90,7 @@ Open the **Aa** menu to adjust the reading guide on both screens. **Arrows only*
 
 | Continuous PDF view | Guide controls |
 | --- | --- |
-| ![Scrolling across a page break](docs/pdf.png) | ![Highlight and border controls](docs/guide.png) |
+| ![Scrolling across a page break](website/images/pdf.png) | ![Reading guide and arrow controls](website/images/guide.png) |
 
 ## TV & Broadcast
 
@@ -93,7 +115,7 @@ Extend the desktop across two monitors. Keep Prompi on the operator's monitor, o
 
 | Backstage | Performer |
 | --- | --- |
-| ![Operator with live output](docs/operator.png) | ![Clean performer screen](docs/performer.png) |
+| ![Operator with live output](website/images/live.png) | ![Clean performer screen](website/images/clean.png) |
 
 The operator keeps the setlist, transport, keyboard and pedal controls. The second screen shows the script and optional reading guide on black. Text size scales with display height. Both views follow the same script line even when text wraps differently. Mirroring affects only the performer while output is active.
 
@@ -143,7 +165,7 @@ The [desktop workflow](.github/workflows/desktop.yml) runs on master branch push
 
 ### Stable releases
 
-For a stable release, the pushed tag must be the package version prefixed with `v`, for example `v0.5.0`. The desktop workflow runs both platform jobs, compiles Inno Setup from the tested Windows package and prepares a draft GitHub release. Review the Windows x64 setup and both Mac ZIP files before publishing the draft as the latest stable release. Leave the asset names unchanged. Drafts, prereleases, ordinary branch pushes and Actions artifacts stay outside the update channel.
+For a stable release, the pushed tag must be the package version prefixed with `v`, for example `v0.6.0`. The desktop workflow compiles Inno Setup from the tested Windows package, creates both Mac installers with pkgbuild and checks their extracted payloads against the original bundles. Review the Windows x64 setup, both Mac installers and both Mac ZIP files before publishing the draft as the latest stable release. Leave the asset names unchanged. Drafts, prereleases, ordinary branch pushes and Actions artifacts stay outside the update channel.
 
 ## License
 

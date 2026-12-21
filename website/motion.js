@@ -23,9 +23,11 @@ function scriptStrip(lines) {
     '<span class="ribbon">' +
     lines
       .map((line) =>
-        line.startsWith('[')
-          ? '<span class="part">' + line.slice(1, -1) + '</span>'
-          : '<span>' + line + '</span>',
+        line.startsWith('# ')
+          ? '<span class="song-divider">' + line.slice(2) + '</span>'
+          : line.startsWith('[')
+            ? '<span class="part">' + line.slice(1, -1) + '</span>'
+            : '<span>' + line + '</span>',
       )
       .join('') +
     '</span>'
@@ -124,14 +126,16 @@ function startPreview(songs, icon, reduced) {
   const button = document.querySelector('#motion-toggle')
   const overview = document.querySelector('#overview')
   const light = concertLights(document.querySelector('#rig'))
-  const verse = songs[0].lines.slice(12, 24)
+  // Match the two Full Show captures on either side of the first song change.
+  const showLength = 133
+  const speed = 36 / 60
+  const boundary = songs[0].lines.length + 1
+  const transition = [...songs[0].lines.slice(-9), '# ' + songs[1].title, ...songs[1].lines.slice(0, 9)]
   root.innerHTML =
-    '<span class="hero-reader"><span class="paper-mask">' +
-    scriptStrip([...verse, ...verse, ...verse]) +
+    '<img class="handoff" src="images/handoff.png" alt="Paper Planes reaching the guide as the next song starts."><span class="hero-reader"><span class="paper-mask">' +
+    scriptStrip(transition) +
     '</span><span class="sight"></span></span><span class="hero-seek"><span></span></span>' +
-    '<span class="hero-time"></span><span class="hero-play">' +
-    icon('pause') +
-    '</span><span class="activity"><i></i><i></i><i></i><i></i><i></i></span>'
+    '<span class="hero-time"></span>'
   const strip = root.querySelector('.ribbon'),
     bar = root.querySelector('.hero-seek span'),
     clock = root.querySelector('.hero-time')
@@ -142,10 +146,12 @@ function startPreview(songs, icon, reduced) {
     time = 0,
     lit = -1
   function draw() {
-    const line = (2 + time * 0.6) % verse.length
-    roll(strip, line + verse.length)
-    bar.style.width = ((12 + line) / songs[0].lines.length) * 100 + '%'
-    clock.textContent = '0:' + Math.floor(((12 + line) * 60) / 36)
+    const line = (3 + time * speed) % 9
+    const position = boundary - 4 + line
+    root.classList.toggle('second-song', position >= boundary)
+    roll(strip, 5 + line)
+    bar.style.width = (position / showLength) * 100 + '%'
+    clock.textContent = '0:' + Math.floor(position / speed)
     if (time - lit > 1 / 30) {
       light(time)
       lit = time
@@ -196,7 +202,15 @@ function workflowScene(host, step, songs, icon) {
   const group = (s) => Array.from(scene.querySelectorAll(s))
   const card = (content, style = '') => '<span class="pane ' + style + '">' + content + '</span>'
   const label = (glyph, text) => '<span class="scene-label">' + icon(glyph) + text + '</span>'
-  const titles = ['Northern Lights', 'Paper Planes', 'Slow Motion', 'Into the Blue', 'The Long Road']
+  const source = step.image
+  const sections = source === 'sections'
+  const titles = sections
+    ? ['Verse 1', 'Verse 2', 'Chorus', 'Bridge', 'Chorus']
+    : ['Northern Lights', 'Paper Planes', 'Slow Motion', 'Into the Blue', 'The Long Road']
+  const lengths =
+    source === 'chapters'
+      ? ['0:50', '0:33', '0:33', '0:26', '0:26']
+      : ['1:36', '1:11', '1:35', '0:45', '1:04']
   const tracks = titles
     .map(
       (title, i) =>
@@ -205,7 +219,7 @@ function workflowScene(host, step, songs, icon) {
         '</small>' +
         title +
         '<time>' +
-        ['1:36', '1:11', '1:35', '0:45', '1:04'][i] +
+          (sections ? (i === 0 ? 'Playing' : '↑  ↓') : lengths[i]) +
         '</time></span>',
     )
     .join('')
@@ -217,11 +231,36 @@ function workflowScene(host, step, songs, icon) {
     scriptStrip(song) +
     '</span><span class="sight"></span></span>'
   const pill = (text) => '<span class="scene-key">' + text + '</span>'
-  const source = step.image
   const exportSet = step.name === 'Export'
-  const caption = label('list-music', 'Friday Night Live')
+  const caption = sections
+    ? label('list-music', 'Sections · Northern Lights')
+    : source === 'chapters'
+      ? label('audio-lines', 'Full Show · Chapters')
+      : label('list-music', 'Friday Night Live')
   const pointer =
     '<svg class="drag-hand" viewBox="0 0 36 40"><path d="M1 1 32 21 19 22 14 35Z" fill="white" stroke="#16203d" stroke-width="1.4"/></svg>'
+  if (source === 'continuous') {
+    scene.innerHTML = card(label('audio-lines', 'Continuous play') +
+      '<span class="feed"><span class="paper-mask">' +
+      scriptStrip([...song.slice(-6), '# ' + songs[1].title, ...songs[1].lines.slice(0,9)]) +
+      '</span><span class="sight"></span></span>', 'continuous-demo')
+    const strip = find('.ribbon')
+    return t => roll(strip, 2 + 7 * t)
+  }
+  if (source === 'editor') {
+    scene.innerHTML = card(label('file-text', 'Edit show') +
+      '<span class="marker-tools">' + ['Song', 'Verse', 'Chorus', 'Bridge'].map(pill).join('') +
+      '</span><span class="edit-title">Northern Lights</span><span class="edit-verse"></span>' +
+      '<span>' + song[1] + '</span><span>' + song[2] + '</span><span class="edit-chorus"></span>' +
+      '<span>' + song[13] + '</span>', 'edit-demo')
+    const buttons = group('.scene-key')
+    return t => {
+      buttons.forEach((b,i)=>b.classList.toggle('held', t >= .12 + i*.26 && t < .36 + i*.26 && i < 3))
+      find('.edit-title').textContent = t < .18 ? 'Northern Lights' : '# Northern Lights'
+      find('.edit-verse').textContent = t < .44 ? '' : '[Verse 1]'
+      find('.edit-chorus').textContent = t < .7 ? '' : '[Chorus]'
+    }
+  }
   if (source === 'files' && !exportSet) {
     scene.innerHTML =
       card(
@@ -255,7 +294,46 @@ function workflowScene(host, step, songs, icon) {
       reveal(find('.fly-list'), ease(t, 0.83, 0.95))
     }
   }
-  if (source === 'order' || source === 'queue') {
+  if (source === 'live-edit') {
+    scene.innerHTML =
+      card(
+        label('file-text', 'Live script') +
+          '<span class="draft-line"></span><span class="draft-state"></span>' +
+          pill('Apply live'),
+        'operator draft',
+      ) +
+      '<span class="wire"></span><span class="packet"></span>' +
+      card(label('monitor-play', 'Performer') + reader(), 'performer')
+    const correction = 'When you call my name'
+    const original = song[16]
+    const lyric = group('.ribbon > span')[16]
+    const strip = find('.ribbon')
+    const draft = find('.draft-line')
+    const status = find('.draft-state')
+    const packet = find('.packet')
+    const apply = find('.scene-key')
+    let applied
+    return (t) => {
+      const sent = t >= 0.65
+      const flight = ramp(t, 0.55, 0.65)
+      const text = t < 0.18 ? original : correction
+      const typing = t < 0.18 ? 1 - ramp(t, 0.06, 0.18) : ramp(t, 0.18, 0.45)
+      const prefix = 'When you '.length / text.length
+      typeLine(draft, text, prefix + typing * (1 - prefix))
+      apply.classList.toggle('held', t >= 0.51 && t < 0.65)
+      packet.style.left = 44 + flight * 11 + '%'
+      packet.style.opacity = flight > 0 && flight < 1 ? 1 : 0
+      if (sent !== applied) {
+        applied = sent
+        status.textContent = sent ? 'Live on both screens' : 'Private draft'
+        status.classList.toggle('sent', sent)
+        lyric.textContent = sent ? correction : original
+        lyric.classList.toggle('corrected', sent)
+      }
+      roll(strip, 13.5 + 3 * t)
+    }
+  }
+  if (['order', 'queue', 'chapters', 'sections'].includes(source)) {
     const queue = source === 'queue'
     scene.innerHTML =
       card(
@@ -267,29 +345,37 @@ function workflowScene(host, step, songs, icon) {
           pointer,
         'fly-list',
       ) + '<span class="next-track"></span>'
-    const rows = group('.mock-track'),
-      target = rows[3],
-      hand = find('.drag-hand')
+    const rows = group('.mock-track')
+    const from = sections ? 2 : 3
+    const distance = from - 1
+    const target = rows[from]
+    const hand = find('.drag-hand')
+    const numbers = group('.mock-track small')
+    const next = find('.next-track')
     const pop = find('.queue-pop')
+    let moved
     return (t) => {
       const lift = ease(t, 0.12, 0.22) - ease(t, 0.65, 0.78)
       const drag = ease(t, queue ? 0.47 : 0.24, 0.68)
       reveal(pop, queue ? ease(t, 0.12, 0.23) - ease(t, 0.41, 0.49) : 0)
       hand.style.opacity = ease(t, 0, 0.1) - ease(t, 0.67, 0.74)
       hand.style.left = (queue ? 68 + 12 * ease(t, 0.22, 0.36) : 10 + 3 * lift) + '%'
-      hand.style.top = 66 - 31 * drag + (queue ? 5 * ease(t, 0.18, 0.32) : 0) + '%'
+      hand.style.top =
+        35 + 15.5 * distance * (1 - drag) + (queue ? 5 * ease(t, 0.18, 0.32) : 0) + '%'
       target.style.transform =
-        'translate(' + lift * 4 + '%,' + -200 * drag + '%) rotate(' + lift * -2 + 'deg)'
+        'translate(' + lift * 4 + '%,' + -100 * distance * drag + '%) rotate(' + lift * -2 + 'deg)'
       target.classList.toggle('lifted', lift > 0.15)
-      for (let i = 1; i <= 2; i++)
-        rows[i].style.transform =
-          'translateY(' + 100 * ease(drag, (2 - i) * 0.41, 0.58 + (2 - i) * 0.41) + '%)'
-      rows.forEach(
-        (row, i) =>
-          (row.querySelector('small').textContent =
-            '0' + (i + 1 + (drag > 0.68 && i > 0 && i < 4 ? (i === 3 ? -2 : 1) : 0))),
-      )
-      find('.next-track').textContent = 'Up next  ·  ' + titles[drag > 0.68 ? 3 : 1]
+      for (let i = 1; i < from; i++) {
+        const delay = (distance - i) * 0.41
+        rows[i].style.transform = 'translateY(' + 100 * ease(drag, delay, delay + 1 / distance) + '%)'
+      }
+      if (moved === (drag > 0.68)) return
+      moved = drag > 0.68
+      for (let i = 1; i <= from; i++) {
+        const slot = moved ? (i === from ? 1 : i + 1) : i
+        numbers[i].textContent = '0' + (slot + 1)
+      }
+      next.textContent = 'Up next  ·  ' + titles[moved ? from : 1]
     }
   }
   if (source === 'pdf' || source === 'convert') {

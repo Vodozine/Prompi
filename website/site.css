@@ -1408,6 +1408,9 @@ dialog::backdrop {
     gap: 5px;
     margin-bottom: 24px;
   }
+  .chapters button:first-child {
+    grid-column: 1 / -1;
+  }
   .chapters button {
     font-size: 13px;
     justify-content: center;
@@ -1524,6 +1527,11 @@ dialog::backdrop {
   }
 }
 @media (max-width: 370px) {
+  .availability b {
+    display: block;
+    width: fit-content;
+    margin: 0 auto 7px;
+  }
   header .logo {
     font-size: 19px;
     gap: 6px;

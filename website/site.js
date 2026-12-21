@@ -47,11 +47,46 @@ function enlarge(image) {
       ? steps[current].x * 0.01 * full.clientWidth - $('#lightbox').clientWidth / 2
       : 0
 }
-$('#hero-app').onclick = () => enlarge($('#hero-app img'))
+$('#hero-app').onclick = () =>
+  enlarge($('#on-air').classList.contains('second-song') ? $('.handoff') : $('#hero-app img'))
 $('.shot').onclick = () => enlarge($('#slide .reference'))
 
 // Each animation also has a full-size app capture. X sets its initial scroll on phones.
 const chapters = [
+  [
+    'Full Show',
+    'audio-lines',
+    [
+      [
+        'chapters',
+        'One script for the whole show',
+        'Open a script in Full Show or choose Copy lyrics to Full Show from the setlist menu. Drag songs into order and fold away Live script to see more of the show.',
+        21,
+        38,
+      ],
+      [
+        'live-edit',
+        'Change a line mid-song',
+        'Use Find line to locate the current lyric. Type your correction privately, then choose Apply live. Both screens update without restarting the song.',
+        16,
+        72,
+      ],
+      [
+        'sections',
+        'Move a chorus',
+        'Click the playing song to jump to a section or an individual lyric. Drag a chorus or choose Play next to queue it without losing the current line.',
+        15,
+        35,
+      ],
+      [
+        'editor',
+        'Mark up a long script',
+        'Choose Edit show for a full-window editor. Click a title and choose Song, or click a lyric and choose Verse, Chorus or Bridge. Search the script and drag markers in the outline. Apply live when ready.',
+        36,
+        35,
+      ],
+    ],
+  ],
   [
     'Setlists',
     'list-music',
@@ -84,6 +119,13 @@ const chapters = [
         10,
         20,
       ],
+      [
+        'continuous',
+        'Roll into the next song',
+        'Turn on Continuous play under the setlist banner. The next title scrolls in below the final lyric. When the first line reaches the guide, Prompi picks up the new song’s speed.',
+        46,
+        45,
+      ],
     ],
   ],
   [
@@ -113,7 +155,7 @@ const chapters = [
       [
         'guide',
         'Find your sightline',
-        'Open Aa to set the type size, alignment and reading height. Adjust the guide color, fill and border, hide the arrows or switch the entire guide off.',
+        'Open Aa to set the type size, alignment and reading height. Choose Arrows only to hide the band and border, then set the arrow size and color.',
         71.5,
         36,
       ],
@@ -147,7 +189,7 @@ const chapters = [
       [
         'stage',
         'Go full screen',
-        'Press F for Stage Mode. Keep Prompi focused while you play. At the end, scrolling stops and the next song cues paused. Press Escape to return to the setlist.',
+        'Press F for Stage Mode. Keep Prompi focused so the pedals can control playback. Continuous play works here too. Press Escape to return to the operator view.',
       ],
     ],
   ],
@@ -172,7 +214,7 @@ const chapters = [
       [
         'optics',
         'Set up a TV prompter',
-        'Open TV & Broadcast. Check the words through the glass and mirror, flip or rotate the presenter’s feed. Increase Safe area if the TV cuts off the edges.',
+        'Open the TV tab. Check the words through the glass and mirror, flip or rotate the presenter’s feed. Increase Safe area if the TV cuts off the edges.',
         12,
         32,
       ],

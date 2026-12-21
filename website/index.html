@@ -101,6 +101,9 @@
         <rect x="2" y="3" width="20" height="14" rx="2" />
       </symbol>
 
+      <symbol id="glyph-audio-lines" viewBox="0 0 24 24">
+        <path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3" />
+      </symbol>
       <symbol id="glyph-music-2" viewBox="0 0 24 24">
         <path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" />
         <circle cx="9" cy="18" r="4" />
@@ -199,15 +202,15 @@
             <a class="pill glass" id="watch" href="#workflows"><i data-icon="play"></i>Watch tour</a>
           </div>
           <div class="availability">
-            <b>Beta</b> Free &amp; open source <span>·</span> macOS &amp; Windows
+            <b>0.6.0 Beta</b> Free &amp; open source <span>·</span> macOS &amp; Windows
           </div>
         </div>
         <div class="hero-app">
-          <button id="hero-app" aria-label="View full-size Prompi screenshot">
+          <button id="hero-app" aria-label="View the full-size Full Show screenshot">
             <img
               fetchpriority="high"
               src="images/performance.png"
-              alt="Prompi showing Northern Lights, a Friday Night Live setlist and the next line in a blue reading guide."
+              alt="Full Show with the last line of Northern Lights on the guide and Paper Planes scrolling into view below it."
               width="1344"
               height="831"
             />
@@ -250,7 +253,7 @@
             <div class="kicker">Camera prompters</div>
             <h2 id="broadcast-title">TV &amp; <em>Broadcast.</em></h2>
             <p>
-              Open <strong>TV &amp; Broadcast</strong> and choose the presenter’s display on an extended
+              Open the <strong>TV</strong> tab and choose the presenter’s display on an extended
               desktop. The operator reads upright while the camera monitor shows the flipped script.
             </p>
             <p>
@@ -419,8 +422,9 @@
           <details>
             <summary>What happens at the end of a song?</summary>
             <p>
-              Scrolling stops. Advance when you are ready and the next song opens paused. You can talk to
-              the audience or wait for the count-in before you press play.
+              Full Show scrolls straight into the next song. In Setlist, turn on Continuous play to
+              bring the next title and lyrics into view and switch to that song’s speed automatically.
+              Leave it off to pause between songs and cue the next one yourself.
             </p>
           </details>
           <details>
@@ -451,7 +455,7 @@
           <details>
             <summary>Is Prompi finished?</summary>
             <p>
-              Not yet. Prompi 0.5.0 is a beta, so you may run into bugs. Rehearse with your own
+              Not yet. Prompi 0.6.0 is a beta, so you may run into bugs. Rehearse with your own
               displays, pedals and songs before you rely on it for a show. Feedback is appreciated:
               <a href="https://github.com/Vodozine/Prompi/issues" target="_blank" rel="noopener"
                 >report a bug or suggest an improvement on GitHub</a
@@ -479,30 +483,30 @@
       <button class="round close" aria-label="Close"><i data-icon="x"></i></button>
       <img src="images/icon.png" width="56" height="56" alt="" />
       <h3 id="download-heading">Get Prompi</h3>
-      <p>Prompi 0.5.0 beta · Free and open source</p>
+      <p>Prompi 0.6.0 beta · Free and open source</p>
       <a
         class="platform"
         id="windows"
-        href="https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-0.5.0-Windows-x64-Setup.exe"
+        href="https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-0.6.0-Windows-x64-Setup.exe"
         ><i data-icon="monitor"></i><span>Windows x64<small>Unsigned installer</small></span
         ><i data-icon="download"></i
       ></a>
       <a
         class="platform"
-        href="https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-mac-arm64.zip"
+        href="https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-0.6.0-mac-arm64.pkg"
         ><i data-icon="monitor"></i
-        ><span>Mac · Apple silicon<small>Test build · M-series chips</small></span
+        ><span>Mac · Apple silicon<small>PKG installer · M-series chips</small></span
         ><i data-icon="download"></i
       ></a>
       <a
         class="platform"
-        href="https://github.com/Vodozine/Prompi/releases/download/v0.5.0/Prompi-mac-x64.zip"
-        ><i data-icon="monitor"></i><span>Mac · Intel<small>Test build · Intel processors</small></span
+        href="https://github.com/Vodozine/Prompi/releases/download/v0.6.0/Prompi-0.6.0-mac-x64.pkg"
+        ><i data-icon="monitor"></i><span>Mac · Intel<small>PKG installer · Intel processors</small></span
         ><i data-icon="download"></i
       ></a>
       <p id="availability">
-        Mac test builds are not notarized. Unzip, drag Prompi to Applications and open it once. If macOS
-        cannot verify the developer, follow the
+        Mac installers are unsigned and the apps are not notarized. For manual ZIP downloads and
+        installation help, see the
         <a href="https://github.com/Vodozine/Prompi#installing-on-mac" target="_blank" rel="noopener"
           >Mac installation guide</a
         >.
