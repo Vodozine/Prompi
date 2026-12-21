@@ -2,13 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'"
     />
     <title>Prompi!</title>
+    <link rel="icon" href="assets/icon.png" />
     <link rel="stylesheet" href="style.css" />
-    <script type="module" src="app.mjs"></script>
+    <script type="module" src="remote.mjs"></script>
   </head>
   <body>
     <aside>
@@ -395,26 +397,82 @@
         <h2 id="settingsHeading">Settings</h2>
         <button id="settingsClose" data-icon="x" title="Close settings"></button>
       </div>
-      <section class="software">
-        <div class="row">
-          <img src="assets/icon.png" width="42" height="42" alt="" draggable="false" />
-          <div>
-            <strong>Software updates</strong>
-            <div id="installedVersion"></div>
+      <div class="settingsGrid">
+        <nav id="settingsNav" aria-label="Settings categories">
+          <button data-page="generalSettings" data-icon="sliders-horizontal" aria-pressed="true">
+            General
+          </button>
+          <button data-page="assistantSettings" data-icon="sparkles">Assistant</button>
+          <button data-page="readingSettings" data-icon="type">Reading guide</button>
+          <button data-page="displaySettings" data-icon="monitor">Display</button>
+          <button data-page="keySettings" data-icon="keyboard">Keys &amp; pedals</button>
+        </nav>
+        <div id="settingsPages">
+          <div id="generalSettings">
+            <section id="remoteSettings">
+              <div class="row">
+                <strong>Phone &amp; tablet remote</strong>
+                <button
+                  id="serverToggle"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Local server"
+                  disabled
+                >
+                  Off
+                </button>
+              </div>
+              <p class="update-source">
+                Use trusted Wi-Fi only. Anyone who pairs can edit and control this show over
+                unencrypted HTTP.
+              </p>
+              <select id="network" aria-label="Local network" hidden></select>
+              <div id="pairing" hidden>
+                <img id="pairCode" alt="Scan to connect to Prompi" width="180" height="180" />
+                <div>
+                  <strong id="deviceCount"></strong>
+                  <p id="pairHint"></p>
+                  <button id="invite" hidden>Pair another device</button>
+                </div>
+              </div>
+              <ul id="pairedDevices" aria-label="Paired devices"></ul>
+              <p id="networkError" role="alert" hidden></p>
+            </section>
+            <section class="software">
+              <div class="row">
+                <img src="assets/icon.png" width="42" height="42" alt="" draggable="false" />
+                <div>
+                  <strong>Software updates</strong>
+                  <div id="installedVersion"></div>
+                </div>
+                <span class="channel">Stable</span>
+              </div>
+              <p id="updateStatus" role="status"></p>
+              <progress
+                id="updateProgress"
+                max="100"
+                hidden
+                aria-label="Downloading update"
+              ></progress>
+              <div class="row end">
+                <button id="updateCancel" hidden>Cancel</button>
+                <button id="updateAction" class="primary">Check for updates</button>
+              </div>
+            </section>
+            <p class="update-source">
+              GitHub Releases · Vodozine/Prompi<br />Updates are manual. Pause playback and stop
+              presenter output first.
+            </p>
           </div>
-          <span class="channel">Stable</span>
+          <section id="assistantSettings" hidden></section>
+          <section id="readingSettings" hidden></section>
+          <section id="displaySettings" hidden>
+            <h3>Performer output</h3>
+            <div id="displayChoices"></div>
+          </section>
+          <section id="keySettings" hidden></section>
         </div>
-        <p id="updateStatus" role="status"></p>
-        <progress id="updateProgress" max="100" hidden aria-label="Downloading update"></progress>
-        <div class="row end">
-          <button id="updateCancel" hidden>Cancel</button>
-          <button id="updateAction" class="primary">Check for updates</button>
-        </div>
-      </section>
-      <p class="update-source">
-        GitHub Releases · Vodozine/Prompi<br />Updates are manual. Pause playback and stop presenter
-        output first.
-      </p>
+      </div>
     </dialog>
     <dialog id="modal">
       <form id="form">

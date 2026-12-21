@@ -7,12 +7,22 @@ const {
   powerSaveBlocker,
   session,
   shell,
+  safeStorage,
 } = require('electron')
 const { createUpdates } = require('./updates.cjs')
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 const createOutput = require('./output.cjs')
+const { createRemote } = require('./remote.cjs')
+const remote = createRemote((id, data) => main.webContents.send('remote-request', id, data))
+const { accounts } = require('./accounts.cjs')
+const { createAssistant } = require('./assistant.cjs')
+let providers, assistant
+function deactivate() {
+  assistant.close()
+  providers.cancel()
+}
 const page = pathToFileURL(path.join(__dirname, '../ui/index.html')).href
 let main, blocker, output
 let projecting = false
@@ -40,9 +50,10 @@ function createWindow() {
       trafficLightPosition: { x: 19, y: 25 },
     }),
     title: 'Prompi!',
-    ...(process.platform === 'win32' && !app.isPackaged && {
-      icon: path.join(__dirname, 'Prompi.ico'),
-    }),
+    ...(process.platform === 'win32' &&
+      !app.isPackaged && {
+        icon: path.join(__dirname, 'Prompi.ico'),
+      }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -57,10 +68,16 @@ function createWindow() {
     awake(prompting)
   })
   main.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  main.webContents.on('did-start-loading', remote.stop)
+  main.webContents.on('render-process-gone', remote.stop)
+  main.webContents.on('did-start-loading', deactivate)
+  main.webContents.on('render-process-gone', deactivate)
   main.webContents.on('will-navigate', (event) => event.preventDefault())
   main.once('ready-to-show', () => main.show())
   main.on('leave-full-screen', () => main.webContents.send('left-stage'))
   main.on('closed', () => {
+    deactivate()
+    remote.stop()
     awake(false)
     main = null
   })
@@ -81,7 +98,8 @@ function write(file, content) {
 app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('io.github.vodozine.prompi')
   const state = path.join(app.getPath('userData'), 'session.json')
-  const trusted = (contents) => contents && contents === main?.webContents && contents.getURL() === page
+  const trusted = (contents) =>
+    contents && contents === main?.webContents && contents.getURL() === page
   // Chromium can request midiSysex even for requestMIDIAccess({ sysex: false }).
   const allow = (contents, permission) =>
     !!trusted(contents) && (permission === 'midi' || permission === 'midiSysex')
@@ -115,12 +133,28 @@ app.whenReady().then(() => {
   handle('output', (id) => output.start(id))
   handle('sync', (data) => output.sync(data))
   handle('awake', awake)
+  handle('remote-server', remote.settings)
+  handle('remote-reply', remote.reply)
+  providers = accounts({
+    directory: app.getPath('userData'),
+    safeStorage,
+    open: (url) => shell.openExternal(url),
+    showCode: (code) => main.webContents.send('grok-code', code),
+  })
+  assistant = createAssistant(providers)
+  handle('assistant', assistant.handle)
+  handle('accounts', (action, value) => {
+    if (action !== 'status') assistant.close()
+    return providers.manage(action, value)
+  })
   const updates = createUpdates({
     app,
     shell,
     installed:
       process.platform === 'win32' &&
-      fs.readdirSync(path.dirname(process.execPath)).some((name) => /^unins\d{3}\.exe$/i.test(name)),
+      fs
+        .readdirSync(path.dirname(process.execPath))
+        .some((name) => /^unins\d{3}\.exe$/i.test(name)),
     progress: (percent) => main?.webContents.send('update-progress', percent),
     canRestart: () =>
       !!main &&

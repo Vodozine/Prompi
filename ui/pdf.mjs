@@ -57,7 +57,7 @@ function trimPage(canvas, ctx) {
   return cropped
 }
 
-export async function importPDF(file, progress) {
+export async function importPDF(file, progress, signal) {
   const task = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     standardFontDataUrl: assets + 'standard_fonts/',
@@ -68,7 +68,10 @@ export async function importPDF(file, progress) {
   })
   const pages = [],
     text = []
+  const cancel = () => task.destroy().catch(() => {})
+  signal?.addEventListener('abort', cancel, { once: true })
   try {
+    signal?.throwIfAborted()
     const pdf = await task.promise
     for (let n = 1; n <= pdf.numPages; n++) {
       progress(n, pdf.numPages)
@@ -93,6 +96,7 @@ export async function importPDF(file, progress) {
     if (err.name === 'PasswordException') throw Error('Unlock the PDF before importing it.')
     throw err
   } finally {
+    signal?.removeEventListener('abort', cancel)
     await task.destroy()
   }
 }

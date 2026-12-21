@@ -515,6 +515,104 @@ h3 {
   width: 42px;
   height: 42px;
 }
+#preview {
+  border-top: 1px solid var(--edge);
+}
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4%;
+  text-align: left;
+}
+.preview-grid article {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.preview-grid h3 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  letter-spacing: -.04em;
+  margin: 0 0 14px;
+}
+.preview-grid p {
+  font-size: 16px;
+  text-wrap: pretty;
+}
+.preview-options {
+  display: flex;
+  gap: 4px;
+  padding-block: 22px 14px;
+  margin-top: auto;
+}
+.preview-options button {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 24px;
+}
+.preview-options button:hover {
+  background: #ffffff12;
+}
+.preview-options button[aria-pressed='true'] {
+  color: #b8dbff;
+  background: #243b66;
+}
+.preview-image {
+  cursor: zoom-in;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(320px, 39vw, 480px);
+  background: radial-gradient(ellipse at 30% 15%, #233b6b, #101529 72%);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 5%;
+  overflow: hidden;
+}
+.preview-grid article + article .preview-image {
+  background: radial-gradient(ellipse at 75% 20%, #3d326d, #12162b 75%);
+}
+.preview-image img {
+  position: absolute;
+  max-width: 92%;
+  max-height: 90%;
+  border-radius: 14px;
+  box-shadow: 0 14px 44px #04071599;
+}
+.preview-image svg {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #101528de;
+  border: 1px solid var(--edge);
+}
+.preview-image:hover svg {
+  background: #255398;
+}
+.preview-grid .preview-note {
+  font-size: 14px;
+  margin-top: 15px;
+  min-height: 4.95em;
+}
+@media (max-width: 850px) {
+  .preview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+    margin: auto;
+    gap: 42px;
+  }
+  .preview-image {
+    height: clamp(285px, 83vw, 440px);
+  }
+  .preview-options button {
+    padding-inline: 11px;
+  }
+}
 #broadcast {
   border-top: 1px solid var(--edge);
   background:
@@ -781,7 +879,8 @@ h3 {
   background: #ffdb9a;
   color: #231606;
 }
-#faq a[href='#broadcast'] {
+#faq a[href='#broadcast'],
+#faq a[href='#preview'] {
   color: var(--blue);
 }
 @media (max-width: 1000px) {
@@ -1507,6 +1606,10 @@ dialog::backdrop {
   #lightbox img {
     min-width: 780px;
     max-height: none;
+  }
+  #lightbox.preview-full img {
+    min-width: 0;
+    max-height: 92dvh;
   }
   #lightbox .close {
     position: sticky;

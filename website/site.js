@@ -41,6 +41,7 @@ function enlarge(image) {
   const full = $('#lightbox img')
   full.src = image.src
   full.alt = image.alt
+  $('#lightbox').classList.toggle('preview-full', !!image.closest('.preview-image'))
   $('#lightbox').showModal()
   $('#lightbox').scrollLeft =
     image.closest('.shot') && steps[current].x
@@ -50,6 +51,21 @@ function enlarge(image) {
 $('#hero-app').onclick = () =>
   enlarge($('#on-air').classList.contains('second-song') ? $('.handoff') : $('#hero-app img'))
 $('.shot').onclick = () => enlarge($('#slide .reference'))
+for (const panel of all('#preview article')) {
+  const controls = [...panel.querySelectorAll('.preview-options button')]
+  const images = panel.querySelectorAll('img')
+  const zoom = panel.querySelector('.preview-image')
+  controls.forEach((button, index) => {
+    button.onclick = () => {
+      controls.forEach((item, i) => {
+        item.setAttribute('aria-pressed', i === index)
+        images[i].hidden = i !== index
+      })
+      zoom.setAttribute('aria-label', 'Enlarge screenshot of ' + button.textContent)
+    }
+  })
+  zoom.onclick = () => enlarge(zoom.querySelector('img:not([hidden])'))
+}
 
 // Each animation also has a full-size app capture. X sets its initial scroll on phones.
 const chapters = [

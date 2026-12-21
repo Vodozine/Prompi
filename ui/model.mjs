@@ -66,7 +66,10 @@ export function displayedLine(target, steps, now) {
   return target
 }
 
-export const song = (title, text, speed = 18) => ({ id: crypto.randomUUID(), title, text, speed })
+// Browsers on a LAN HTTP origin lack randomUUID. Song IDs only need local uniqueness.
+export const songId = () =>
+  crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+export const song = (title, text, speed = 18) => ({ id: songId(), title, text, speed })
 
 // A fixed fraction of page width keeps scrolling independent of monitor size.
 export function pdfSteps(pages) {

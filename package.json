@@ -10,6 +10,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.mjs",
+    "test:remote": "node --test tests/remote.mjs",
+    "test:assistant": "node --test tests/assistant.mjs",
     "test:desktop": "node --test --test-concurrency=1 tests/desktop.mjs tests/pdf.mjs tests/full-show.mjs",
     "package:mac": "node desktop/package.mjs darwin",
     "package:win": "node desktop/package.mjs win32",
@@ -20,8 +22,10 @@
     "@electron/packager": "20.3.1",
     "@fontsource-variable/inter": "5.3.2",
     "electron": "45.8.2",
+    "jose": "6.3.1",
     "lucide-static": "1.94.0",
     "pdfjs-dist": "6.5.438",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "qrcode-generator": "2.0.4"
   }
 }

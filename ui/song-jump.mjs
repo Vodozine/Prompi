@@ -133,7 +133,8 @@ export function setupSongJump({
   }
   panel.addEventListener('beforetoggle', (e) => {
     if (e.newState === 'open') {
-      anchor = e.source.closest('.track') || e.source
+      const source = e.source || document.getElementById('current')
+      anchor = source.closest('.track') || source
       lyrics = false
       build()
       requestAnimationFrame(positionList)

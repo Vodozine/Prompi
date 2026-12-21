@@ -6,6 +6,8 @@ import {
   move,
   clamp,
   song,
+  songId,
+  editedPosition,
   readSet,
   showFile,
   lines,
@@ -32,6 +34,9 @@ import {
 
 const $ = (id) => document.getElementById(id)
 const api = window.prompi
+let assistant
+let revision = 0
+let displays = { screens: [], target: null }
 document.body.classList.toggle('mac', api.mac)
 const icon = (name) =>
   '<svg class="icon" aria-hidden="true"><use href="assets/icons.svg#' + name + '"/></svg>'
@@ -174,12 +179,14 @@ $('composer').onsubmit = (event) => {
   event.preventDefault()
   const text = $('messageText').value.trim()
   if (!text || black || outputId === null) return
+  api.queue?.({ message: text, seconds: Number($('messageDuration').value) })
   setMessage(text, Number($('messageDuration').value))
   $('messageText').value = ''
   $('composer').hidePopover()
   syncOutput()
 }
 $('clearMessage').onclick = () => {
+  api.queue?.({ message: '' })
   setMessage('')
   syncOutput()
 }
@@ -218,6 +225,7 @@ $('stopOutput').onclick = () => chooseOutput(null)
 $('txBlackout').onclick = () => $('blackout').click()
 $('blackout').onclick = () => {
   black = !black
+  api.queue?.({ black })
   if (black) setMessage('')
   showOutputState()
   syncOutput()
@@ -242,6 +250,7 @@ for (const [panel, anchor] of [
   })
 }
 api.onOutput(({ screens, target, message }) => {
+  displays = { screens, target }
   if (message) notice(message, 6000)
   const changed = outputId !== target
   if (changed) {
@@ -295,8 +304,21 @@ async function storeSession() {
     }),
   )
 }
-function save() {
+function saveLocal() {
+  if (api.tablet) return
   storeSession().catch((err) => notice('Autosave failed. Export your work. ' + err.message, 7000))
+}
+function documents() {
+  return { set, show: show ? showFile(show) : null }
+}
+function save() {
+  revision++
+  api.queue?.({ documents: documents(), index: index(), fullShow })
+  saveLocal()
+}
+function savePreferences() {
+  api.queue?.({ prefs })
+  saveLocal()
 }
 function list() {
   const single = fullShow && chapters.length < 2
@@ -380,13 +402,13 @@ function enableOrdering(timeline, moveRow, selector = '.track', scroller = timel
       .querySelectorAll('.before,.after')
       .forEach((el) => el.classList.remove('before', 'after'))
   }
-  function dropAt(e, rows) {
+  function dropAt(e, rows, source = dragged) {
     const target = e.target.closest(selector)
     if (
-      dragged.dataset.group &&
-      dragged.dataset.group !== 'songs' &&
+      source.dataset.group &&
+      source.dataset.group !== 'songs' &&
       target &&
-      target.dataset.group !== dragged.dataset.group
+      target.dataset.group !== source.dataset.group
     )
       return -1
     // The outline can have thousands of markers. Only measure nearby rows.
@@ -414,6 +436,44 @@ function enableOrdering(timeline, moveRow, selector = '.track', scroller = timel
     moveRow(from, to, rows)
     const moved = peers(row)[to]
     if (moved) (moved.querySelector('.pick,.jumpSection') || moved).focus()
+  }
+  // Start a touch drag only on the grip. The rest of each row still scrolls the list.
+  if (api.tablet) {
+    let touch
+    timeline.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !e.isPrimary || !e.target.closest('svg:first-child')) return
+      const row = e.target.closest(selector)
+      if (!row || !timeline.contains(row)) return
+      const rows = peers(row)
+      if (!rows.includes(row)) return
+      touch = { id: e.pointerId, row, rows, y: e.clientY }
+      timeline.setPointerCapture(e.pointerId)
+      e.preventDefault()
+    })
+    timeline.addEventListener('pointermove', (e) => {
+      if (touch?.id !== e.pointerId || Math.abs(e.clientY - touch.y) < 5) return
+      clearMark()
+      const rect = scroller.getBoundingClientRect()
+      if (e.clientY < rect.top + 30) scroller.scrollTop -= 12
+      if (e.clientY > rect.bottom - 30) scroller.scrollTop += 12
+      touch.spot = dropAt(
+        { target: document.elementFromPoint(e.clientX, e.clientY) || timeline, clientY: e.clientY },
+        touch.rows,
+        touch.row,
+      )
+    })
+    timeline.addEventListener('pointerup', (e) => {
+      if (touch?.id !== e.pointerId) return
+      const { row, rows, spot } = touch
+      touch = null
+      clearMark()
+      const from = rows.indexOf(row)
+      if (row.isConnected && spot >= 0) moveRow(from, spot - Number(from < spot), rows)
+    })
+    timeline.addEventListener('lostpointercapture', () => {
+      touch = null
+      clearMark()
+    })
   }
   timeline.ondragstart = (e) => {
     dragged = e.target.closest(selector)
@@ -452,15 +512,22 @@ function enableOrdering(timeline, moveRow, selector = '.track', scroller = timel
   }
 }
 enableOrdering(timeline, (from, to) => reorder(set.songs[from].id, to))
-$('continuous').onchange = () => render()
+$('continuous').onchange = () => {
+  api.queue?.({ continuous: $('continuous').checked })
+  render()
+}
 
-function select(id) {
+function select(id, edited = false) {
   play(false)
   selected = id
   jumpTo(0)
   render()
   if (stage && active()) notice(active().title + ' · Paused', 1800)
-  save()
+  if (edited) save()
+  else {
+    api.queue?.({ index: index(), fullShow })
+    saveLocal()
+  }
 }
 function render(keepJump = false) {
   if (!keepJump) songJump.close()
@@ -523,7 +590,11 @@ function songControls(s) {
 }
 function layout() {
   const view = readerPrefs()
-  preview.layout(outputId === null ? view : { ...view, mirror: false, flip: false, safeArea: 0 })
+  const operator = api.tablet || outputId !== null
+  const size = api.tablet
+    ? Math.min(view.size, Math.max(22, Math.round(reader.clientWidth / 16)))
+    : view.size
+  preview.layout(operator ? { ...view, size, mirror: false, flip: false, safeArea: 0 } : view)
   updateGlass()
   $('seek').max = transportEnd()
   paint(false)
@@ -568,10 +639,11 @@ function paint(send = true) {
   $('seek').style.setProperty('--done', (end ? (line / end) * 100 : 0) + '%')
   const time = clock((line * 60) / (active()?.speed || 1))
   if ($('elapsed').textContent !== time) $('elapsed').textContent = time
-  if (playing && position === end && !hasNextEntry()) play(false)
+  if (playing && position === end && !hasNextEntry()) play(false, false)
   else if (send) syncOutput()
 }
 function jumpTo(line) {
+  api.queue?.({ position: line })
   steps.length = 0
   position = line
 }
@@ -580,6 +652,7 @@ function stepLine(direction) {
   if (target === position) return
   steps.push({ at: timestamp(), delta: target - position })
   position = target
+  api.queue?.({ position })
   paint()
   scheduleFrame()
 }
@@ -607,8 +680,9 @@ function playButtons() {
     $(id).title = playing ? 'Pause' : 'Play'
   }
 }
-function play(on) {
+function play(on, notify = true) {
   playing = on && !!active()
+  if (notify) api.queue?.({ playing })
   if (playing) {
     $('toast').hidePopover()
     if (position >= transportEnd() && !steps.length && !hasNextEntry()) position = 0
@@ -629,7 +703,10 @@ function changeRate(value, persist = true) {
   }
   if (fullShow) updatePartTimes()
   paint()
-  if (persist) save()
+  if (persist) {
+    api.queue?.({ speed: active().speed })
+    saveLocal()
+  }
 }
 function run(action) {
   if (!active()) return
@@ -712,9 +789,10 @@ function switchScript(toShow) {
   else setPosition = position
   fullShow = toShow
   jumpTo(fullShow ? showPosition : setPosition)
+  api.queue?.({ fullShow, index: index() })
   workspace(false)
   render()
-  save()
+  saveLocal()
 }
 $('setTab').onclick = () => switchScript(false)
 $('showTab').onclick = () => switchScript(true)
@@ -765,7 +843,7 @@ function updateGlass() {
 function setOrientation({ mirror, flip }, safeArea = prefs.safeArea) {
   Object.assign(prefs, { mirror, flip, safeArea })
   layout()
-  save()
+  savePreferences()
 }
 $('mirror').onclick = () => setOrientation({ mirror: !prefs.mirror, flip: prefs.flip })
 $('resetGlass').onclick = () => setOrientation(orientations[0], 0)
@@ -773,12 +851,12 @@ $('safeArea').oninput = (e) => {
   prefs.safeArea = e.target.valueAsNumber
   layout()
 }
-$('safeArea').onchange = save
+$('safeArea').onchange = savePreferences
 $('txHeight').oninput = (e) => {
   prefs.guide = e.target.valueAsNumber
   layout()
 }
-$('txHeight').onchange = save
+$('txHeight').onchange = savePreferences
 for (const [id, key] of [
   ['txGuide', 'showGuide'],
   ['txCenter', 'centered'],
@@ -786,7 +864,7 @@ for (const [id, key] of [
   $(id).onchange = (e) => {
     prefs[key] = e.target.checked
     layout()
-    save()
+    savePreferences()
   }
 }
 let hideTimer
@@ -800,6 +878,7 @@ function showBar() {
   }, 1900)
 }
 function setStage(on, notify = true) {
+  if (on) assistant?.close()
   songJump.close()
   sectionPanel.hidePopover()
   stage = on
@@ -848,13 +927,35 @@ function choices(anchor, rows) {
   menu.style.left = clamp(r.right - menu.offsetWidth, 8, innerWidth - menu.offsetWidth - 8) + 'px'
 }
 const settings = $('preferences')
+function settingsPage(id) {
+  listening = null
+  for (const item of $('settingsNav').children)
+    item.setAttribute('aria-pressed', item.dataset.page === id)
+  for (const page of $('settingsPages').children) page.hidden = page.id !== id
+  $('settingsPages').scrollTop = 0
+  $('readingSettings').replaceChildren()
+  $('keySettings').replaceChildren()
+  if (id === 'readingSettings') appearance($('readingSettings'))
+  if (id === 'keySettings') bindingSettings($('keySettings'))
+  if (id === 'displaySettings') {
+    $('displayChoices').append($('outputHelp'), $('displayList'), $('stopOutput'))
+    $('displaySettings').append($('glass'), $('sightline'))
+    updateGlass()
+    api.displays().catch(report)
+  }
+}
+for (const tab of $('settingsNav').children) tab.onclick = () => settingsPage(tab.dataset.page)
 const updateButton = $('updateAction')
 let nextAction = 'check',
   updating = false
 let updateMessage = 'Check for a newer stable version of Prompi.'
 $('updateStatus').textContent = updateMessage
 $('settings').onclick = async () => {
-  if (playing) return notice('Pause playback before opening Settings.')
+  assistant?.close()
+  menu.hidePopover()
+  menu.replaceChildren()
+  $('fields').replaceChildren()
+  settingsPage('generalSettings')
   settings.showModal()
   $('installedVersion').textContent = 'Prompi ' + (await api.version())
 }
@@ -862,6 +963,9 @@ settings.oncancel = (e) => {
   if (updating && nextAction === 'install') e.preventDefault()
 }
 settings.onclose = () => {
+  $('screens').append($('outputHelp'), $('displayList'), $('stopOutput'))
+  $('broadcast').append($('glass'), $('sightline'))
+  settingsPage('generalSettings')
   if (!updating) $('updateStatus').textContent = updateMessage
 }
 $('settingsClose').onclick = () => settings.close()
@@ -1094,7 +1198,7 @@ const chapterList = $('chapters')
 const chapterRows = []
 const liveParts = $('liveParts')
 const draftSections = $('draftSections')
-const editor = setupEditor(enableOrdering, icon, save)
+const editor = setupEditor(enableOrdering, icon, saveLocal)
 let liveSections = [],
   liveIndex = -1
 
@@ -1372,7 +1476,9 @@ function updateEditor(event) {
       ? 'No text detected. Type a transcript here to switch to text.'
       : pages
         ? 'Page and text chapters are separate. Apply edits to switch to text.'
-        : 'Click a line, then choose a marker. Right-click for more.'
+        : api.tablet
+          ? 'Tap a line and choose a marker. Tap ••• for more.'
+          : 'Click a line, then choose a marker. Right-click for more.'
 }
 function resetEditor() {
   showTitle.value = show?.title ?? ''
@@ -1475,7 +1581,7 @@ function edit(s) {
       } else {
         const item = song(title, text)
         set.songs.push(item)
-        select(item.id)
+        select(item.id, true)
       }
     },
   )
@@ -1492,7 +1598,7 @@ $('pdfView').onclick = () => {
   const switchView = (useText) => {
     const progress = position / preview.end
     s.useText = useText
-    if (!fullShow) return select(s.id)
+    if (!fullShow) return select(s.id, true)
     jumpTo(progress * songLength(s))
     render()
     save()
@@ -1507,11 +1613,7 @@ $('add').onclick = $('first').onclick = () => (fullShow ? $('scripts').click() :
 function songMenu(anchor, s, i) {
   choices(anchor, [
     ['pencil', 'Edit song', () => edit(s)],
-    [
-      'audio-lines',
-      'Open in Full Show',
-      () => openShow({ ...s, id: crypto.randomUUID() }, s.id === selected),
-    ],
+    ['audio-lines', 'Open in Full Show', () => openShow({ ...s, id: songId() }, s.id === selected)],
     [
       'corner-down-right',
       'Play next',
@@ -1524,7 +1626,7 @@ function songMenu(anchor, s, i) {
       'copy',
       'Duplicate',
       () => {
-        set.songs.splice(i + 1, 0, { ...s, id: crypto.randomUUID(), title: s.title + ' (copy)' })
+        set.songs.splice(i + 1, 0, { ...s, id: songId(), title: s.title + ' (copy)' })
         setChanged()
       },
     ],
@@ -1534,7 +1636,7 @@ function songMenu(anchor, s, i) {
       () => {
         lastSet = { set: structuredClone(set), selected }
         set.songs.splice(i, 1)
-        if (s.id === selected) select((set.songs[i] || set.songs.at(-1))?.id)
+        if (s.id === selected) select((set.songs[i] || set.songs.at(-1))?.id, true)
         else setChanged()
         notice('Song removed. Undo in setlist options.')
       },
@@ -1544,7 +1646,7 @@ function songMenu(anchor, s, i) {
 function replaceSet(next) {
   lastSet = { set, selected }
   set = next
-  select(set.songs[0]?.id)
+  select(set.songs[0]?.id, true)
 }
 function nameSet(fresh = false) {
   popup(
@@ -1635,7 +1737,7 @@ $('files').onclick = () =>
         const prior = lastSet
         lastSet = { set, selected }
         set = prior.set
-        select(prior.selected)
+        select(prior.selected, true)
       },
       !lastSet,
     ],
@@ -1689,7 +1791,7 @@ async function importFiles(files) {
     }
     if (additions.some((s) => s.pages)) set.version = 2
     set.songs.push(...additions)
-    if (!active()) select(additions[0].id)
+    if (!active()) select(additions[0].id, true)
     else {
       setChanged()
       timeline.scrollTop = timeline.scrollHeight
@@ -1724,11 +1826,10 @@ function fillSlider(control) {
     (control.valueAsNumber - Number(control.min)) / (Number(control.max) - Number(control.min))
   control.style.setProperty('--done', fraction * 100 + '%')
 }
-$('format').onclick = () => {
+$('format').onclick = () => appearance()
+function appearance(host) {
   const pages = inPageView(active())
-  pop(
-    $('format'),
-    `<div class="options appearance">
+  const html = `<div class="options appearance">
     ${
       pages
         ? active().image
@@ -1762,9 +1863,10 @@ $('format').onclick = () => {
       <input id="thickness" type="range" min="1" max="8">
       </fieldset>
     </fieldset>
-    <button type="button" id="resetGuide">Reset guide</button></div>`,
-  )
-  const panel = menu.querySelector('.appearance')
+    <button type="button" id="resetGuide">Reset guide</button></div>`
+  if (host) host.innerHTML = html
+  else pop($('format'), html)
+  const panel = (host || menu).querySelector('.appearance')
   const update = () => {
     for (const control of panel.querySelectorAll('input, select')) {
       const value = prefs[control.id === 'height' ? 'guide' : control.id]
@@ -1797,12 +1899,12 @@ $('format').onclick = () => {
     update()
     layout()
   }
-  panel.onchange = save
+  panel.onchange = savePreferences
   $('resetGuide').onclick = () => {
     Object.assign(prefs, guideDefaults, { guide: 33 })
     update()
     layout()
-    save()
+    savePreferences()
   }
 }
 $('speed').onclick = () => {
@@ -1819,7 +1921,7 @@ $('speed').onclick = () => {
     changeRate(Number(e.target.value), false)
     $('lpm').textContent = active().speed
   }
-  $('rate').onchange = save
+  $('rate').onchange = () => changeRate(Number($('rate').value))
 }
 
 const labels = {
@@ -1857,7 +1959,7 @@ function controls() {
         delete bindings[key]
         listening = null
         controls()
-        save()
+        saveLocal()
       }
       row.append(b)
     }
@@ -1875,14 +1977,14 @@ function controls() {
   }
 }
 function input(key) {
-  if (settings.open || $('scriptDialog').matches(':modal')) return
-  if (modal.open) {
+  if ((settings.open && $('keySettings').hidden) || $('scriptDialog').matches(':modal')) return
+  if (modal.open || settings.open) {
     if (!$('bindings')) return
     if (listening) {
       bindings[key] = listening
       listening = null
       controls()
-      save()
+      saveLocal()
     }
     $('signal').textContent = label(key) + '  →  ' + (actions[bindings[key]] || 'Unassigned')
   } else if (!menu.matches(':popover-open')) run(bindings[key])
@@ -1893,7 +1995,7 @@ async function setupMidi() {
       midi = await navigator.requestMIDIAccess({ sysex: false })
     } catch (e) {
       prefs.midi = false
-      save()
+      saveLocal()
       if ($('midi')) $('midi').checked = false
       report(e)
       return
@@ -1914,22 +2016,21 @@ async function setupMidi() {
       ? [...midi.inputs.values()].map((p) => p.name).join(', ') || 'No MIDI inputs detected'
       : ''
 }
-$('controls').onclick = () => {
-  popup(
-    'Controls',
-    `<p>Pair a Bluetooth remote or plug in a USB pedal in keyboard mode. Test a button here. Use + to learn a key or MIDI message. Click a binding to remove it. Esc leaves stage mode.</p>
+$('controls').onclick = () => bindingSettings()
+function bindingSettings(host) {
+  const html = `<p>Pair a Bluetooth remote or plug in a USB pedal in keyboard mode. Test a button here. Use + to learn a key or MIDI message. Click a binding to remove it. Esc leaves stage mode.</p>
     <div class="row presets"><button type="button" id="default">Reset defaults</button><button type="button" id="solo">Solo pedals · Play / Next</button></div>
     <div id="signal" role="status">Waiting for a key or pedal…</div>
     <div id="bindings"></div>
-    <label><input type="checkbox" id="midi"> Listen to MIDI inputs</label><p id="ports"></p>`,
-    'Done',
-  )
+    <label><input type="checkbox" id="midi"> Listen to MIDI inputs</label><p id="ports"></p>`
+  if (host) host.innerHTML = html
+  else popup('Controls', html, 'Done')
   controls()
   $('midi').checked = prefs.midi
   $('midi').onchange = () => {
     prefs.midi = $('midi').checked
     setupMidi()
-    save()
+    saveLocal()
   }
   setupMidi()
   for (const id of ['default', 'solo'])
@@ -1941,11 +2042,23 @@ $('controls').onclick = () => {
           ? 'First pedal plays or pauses. Second cues the next song.'
           : 'Defaults restored'
       controls()
-      save()
+      saveLocal()
     }
 }
 document.addEventListener('keydown', (e) => {
-  if (settings.open) return
+  if (e.target.closest('#assistantPanel')) return
+  if (settings.open) {
+    if (
+      !$('keySettings').hidden &&
+      e.code !== 'Escape' &&
+      e.code !== 'Tab' &&
+      (listening || !['Space', 'Enter'].includes(e.code))
+    ) {
+      e.preventDefault()
+      input(e.code)
+    }
+    return
+  }
   if ($('markerMenu').matches(':popover-open')) return
   if (e.target === showText || e.target === showTitle || e.target === $('editorTitle')) {
     if (!e.isComposing && e.code === 'Escape' && !$('scriptDialog').matches(':modal'))
@@ -2040,3 +2153,187 @@ resetEditor()
 workspace(false)
 render()
 if (prefs.midi) setupMidi()
+
+// The desktop owns playback and persistence. Each browser renders the same
+// logical line using its own viewport, while drafts stay on the editing device.
+function applyRemote(change) {
+  const switching = 'fullShow' in change && fullShow !== change.fullShow
+  const redraw =
+    switching ||
+    change.documents ||
+    ('index' in change && index() !== change.index) ||
+    ('continuous' in change && $('continuous').checked !== change.continuous)
+  if (redraw && (modal.open || (change.documents && !$('revertShow').disabled))) return false
+  if (switching) {
+    if (fullShow) showPosition = position
+    else setPosition = position
+    fullShow = change.fullShow
+    workspace(false)
+  }
+  if (change.documents) {
+    set = change.documents.set
+    show = change.documents.show
+    lastSet = null
+    menu.hidePopover()
+    sectionPanel.hidePopover()
+    resetEditor()
+    $('editorTitle').value = showTitle.value
+    revision++
+  }
+  if ('index' in change) selected = set.songs[change.index]?.id
+  if ('continuous' in change) $('continuous').checked = change.continuous
+  if (change.prefs) Object.assign(prefs, change.prefs)
+  if ('position' in change) jumpTo(change.position)
+  if (redraw) render()
+  else if (change.prefs) layout()
+  else if ('position' in change) paint()
+  if (change.speed && active() && change.speed !== active().speed) changeRate(change.speed, false)
+  if ('playing' in change && change.playing !== playing) play(change.playing)
+  if (!active() && playing) play(false)
+  if ('stage' in change && change.stage !== stage) setStage(change.stage)
+  if ('output' in change) chooseOutput(change.output)
+  if (outputId !== null) {
+    if ('black' in change && change.black !== black) $('blackout').click()
+    if (!black && 'message' in change && (change.message !== performerMessage || !api.tablet)) {
+      setMessage(change.message, change.seconds)
+      syncOutput()
+    }
+  }
+  return true
+}
+if (api.tablet) {
+  api.subscribe((state, output) => {
+    const change = { ...state.transport }
+    if (state.documents)
+      change.documents = {
+        set: readSet(state.documents.set),
+        show: state.documents.show ? readSet(state.documents.show).songs[0] : undefined,
+      }
+    if (JSON.stringify(displays) !== JSON.stringify(state.displays)) output(state.displays)
+    const adjusting = document.querySelector('input[type=range]:active')
+    if (adjusting && !change.documents) return true
+    // Include inactive rates too, so a later tablet edit cannot revert earlier speed changes.
+    if (!change.documents) {
+      let refresh = false
+      set.songs.forEach((song, i) => {
+        if ((!fullShow && i === index()) || state.rates[i] === song.speed) return
+        song.speed = state.rates[i]
+        refresh = true
+      })
+      if (!fullShow && show) show.speed = state.showRate
+      if (refresh && !fullShow) list()
+    }
+    if (document.body.classList.contains('phone')) delete change.stage
+    if (JSON.stringify(prefs) !== JSON.stringify(state.prefs)) change.prefs = state.prefs
+    if (
+      !change.documents &&
+      change.playing === playing &&
+      change.index === index() &&
+      change.fullShow === fullShow &&
+      Math.abs(position - change.position) < (playing ? 0.15 : 0.001)
+    )
+      delete change.position
+    return applyRemote(change)
+  })
+} else {
+  const { validateChanges } = await import('./remote-host.mjs')
+  const { setupAssistant } = await import('./assistant.mjs')
+  assistant = setupAssistant({
+    api,
+    icon,
+    project: () => ({
+      title: set.title,
+      selected: fullShow ? 'show' : index() + 1,
+      revision,
+      songs: set.songs.map(({ title, text }) => ({ title, text })),
+      show: { title: showTitle.value, text: showText.value },
+    }),
+    apply(change, base) {
+      const { title, text, action } = change
+      if (action === 'show' || action === 'append') {
+        if (
+          action === 'show' &&
+          (base.show.title !== showTitle.value || base.show.text !== showText.value)
+        )
+          throw Error('The draft changed. Ask again using the latest version.')
+        if (action === 'append') {
+          showText.value = [showText.value.trimEnd(), '# ' + title + '\n' + text]
+            .filter(Boolean)
+            .join('\n\n')
+        } else {
+          showTitle.value = title
+          showText.value = text
+        }
+        editor.reset()
+        updateEditor()
+        if (!playing && !fullShow) switchScript(true)
+        if (fullShow) editor.revealScript()
+        return 'Updated the private Full Show draft. Review it before Apply live.'
+      }
+      if (action === 'add') {
+        const next = song(title, text)
+        set.songs.push(next)
+        if (!selected) {
+          selected = next.id
+          render()
+          save()
+        } else setChanged()
+        return 'Added to ' + set.title + '.'
+      }
+      if (action !== 'edit' || revision !== base.revision)
+        throw Error('The setlist changed. Ask again.')
+      const item = set.songs[change.number - 1]
+      if (playing && !fullShow && (item === active() || continuous()))
+        throw Error('Pause playback before changing the live script.')
+      if (item === active())
+        jumpTo(inPageView(item) ? 0 : editedPosition(item.text, text, position))
+      Object.assign(item, { title, text })
+      if (item.pages) item.useText = true
+      render()
+      save()
+      return 'Saved changes to ' + title + '.'
+    },
+  })
+  api.onRemote((id, request) => {
+    try {
+      const { changes, revision: expected } = request
+      const editing = Object.keys(changes).length > 0
+      if (editing) {
+        if (expected !== revision)
+          return api.remoteReply(id, { error: 'Another operator changed the show.' })
+        const change = validateChanges(changes, set.songs.length)
+        if (!applyRemote(change))
+          return api.remoteReply(id, { error: 'Finish editing on the computer first.' })
+        if (
+          change.documents ||
+          change.prefs ||
+          change.speed ||
+          'index' in change ||
+          'fullShow' in change
+        )
+          saveLocal()
+      }
+      api.remoteReply(id, {
+        revision,
+        displays,
+        prefs: { ...prefs, midi: false },
+        rates: set.songs.map((song) => song.speed),
+        showRate: show?.speed,
+        documents: !editing && expected !== revision ? documents() : undefined,
+        transport: {
+          index: index(),
+          fullShow,
+          position,
+          playing,
+          stage,
+          speed: active()?.speed,
+          black,
+          message: performerMessage,
+          continuous: $('continuous').checked,
+        },
+      })
+    } catch {
+      api.remoteReply(id, { error: 'Prompi could not apply the remote change.' })
+    }
+  })
+}

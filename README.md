@@ -15,6 +15,10 @@ An offline desktop teleprompter for live sets on macOS and Windows. Queue a requ
 
 [Watch the animated tour](https://vodozine.github.io/Prompi/website/#workflows) · [See the full-window editor](website/images/editor.png)
 
+### In development on master
+
+The [phone and tablet remote](#control-prompi-from-a-phone-or-tablet), [desktop assistant](#settings-and-show-assistant) and combined Settings page are available in the source on this branch. The 0.6.0 installers below predate these changes. [Preview the new screens](https://vodozine.github.io/Prompi/website/#preview).
+
 ## Download Prompi 0.6.0
 
 | Platform | Download |
@@ -129,6 +133,46 @@ With output live, select **Message** above the preview. Type up to 120 character
 
 Messages last 10 seconds by default. You can also choose 5 seconds, 20 seconds or **Until cleared**. Click the active message to replace it or the adjacent **×** to clear it. Blackout and stopping output clear the message. Messages stay out of saved sets.
 
+## Settings and show assistant
+
+*Development preview*
+
+Open **Settings** beside the logo. **General** contains remote pairing and software updates. **Reading guide**, **Display** and **Keys & pedals** use the same controls as the toolbar and TV panel.
+
+In **Settings → Assistant**, choose [Continue with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) or **Continue with Grok** with an eligible account. Prompi protects saved credentials using the operating system credential store. Sign out from the same page.
+
+For Grok, compare the code in Prompi with the one in your browser before approving. The consent screen may say **Grok Build** because Prompi uses the shared public Grok device client. This integration is experimental and depends on xAI allowing subscription access. Cancel or close Settings to stop a pending sign-in. Alternatively, choose **Use API key** to connect an [xAI API key](https://docs.x.ai/developers/quickstart). API charges can apply. Prompi never switches from a subscription to API billing automatically.
+
+Open the sparkle button in the desktop toolbar to start a session. Select a model and attach up to five files totaling 12 MB. Supported inputs include text, LRC, Markdown, ChordPro, Prompi projects, images and PDFs of up to 30 pages. Prompi sends text from readable PDFs and page images from scans. Image support depends on the model.
+
+- Sending a message shares it and the attached content with the selected provider. With project access enabled the assistant can request the open setlist, song text and Full Show draft, including unapplied changes. Turn access off for unrelated requests. Switching model or access clears the chat.
+- Review proposals before adding or replacing a song. Full Show changes stay private until **Apply live**. Check wording, omissions and repeated sections before a performance.
+- Enter an artist and song title and choose **Find lyrics** to search [LRCLIB](https://lrclib.net/docs). Review the match before adding it to the setlist or appending it to the show draft. Use lyrics you have permission to use.
+- Closing the bubble cancels local requests, clears the conversation and disables assistant tools. It cannot retract information already sent. Paired phone and tablet browsers have no access to the assistant.
+
+| Connect a provider | Review a draft (simulated reply) |
+| --- | --- |
+| ![ChatGPT and Grok sign-in in Settings](website/images/settings-assistant.png) | <img src="website/images/assistant-review.png" alt="Proposed verse marker for an attached rehearsal file" width="280"> |
+
+## Control Prompi from a phone or tablet
+
+*Development preview*
+
+1. Connect the computer and device to the same trusted local network. On the computer, open **Settings → General → Phone & tablet remote**. Choose the Wi-Fi or Ethernet adapter if several appear, then switch the server **On**.
+2. Scan the QR code with the device camera and open the link in a current browser. Each code pairs one browser tab and expires after five minutes. Choose **Pair another device** for a second controller.
+3. On iPad and Android tablets, use the operator interface to edit the show, arrange songs, cue sections and control the performer display. **Apply live** sends a private draft to the computer. Edit on one device at a time. Remotely submitted changes, including embedded images, are limited to 32 MB.
+4. On iPhone and Android phones, tap the song title to jump to a section. Use the large playback, line and speed controls, or switch between **Full UI** and **Phone**. The computer continues playing if a device disconnects.
+
+**Remove one remote** in Settings → General. Match the number beside **Full UI** or **Phone** on the device to its entry on the computer, then click **Remove**. Each number identifies a paired browser session. An idle session still has access until you remove it. Removing a session leaves the other remotes and playback running. Scan a fresh code to pair again.
+
+![Phone and tablet remote settings with separate Remove buttons for an Android phone and an iPad](website/images/remote-settings.png)
+
+| Phone controls | Tablet operator view |
+| --- | --- |
+| <img src="website/images/remote-phone.png" width="185" alt="Phone remote number 1 controlling Northern Lights"> | ![Tablet remote number 2 on the same chorus](website/images/remote-tablet.png) |
+
+The server starts **Off**. Switching it off or closing the desktop app disconnects all remotes. Pair again after a restart. Keep the QR code private. Paired devices can read and change the setlist and applied show. Traffic uses unencrypted local HTTP, so only enable this on a trusted network. If the link does not open, check that the computer allows Prompi on the private network and that Wi-Fi clients can reach each other. No internet connection is needed.
+
 ## Keyboard and pedals
 
 | Default input | Action |
@@ -156,6 +200,8 @@ Versions through 0.3.0 need one manual upgrade to get Settings. The updater chec
 Use Node.js 24 with npm on Windows or macOS. From the project root run `npm ci` and `npm start`. The first run may download the pinned Electron runtime. The install hook collects Inter, Lucide icons and their licenses from the locked dependencies. The app uses local assets and requires no account or network during a performance.
 
 - `npm test` exercises setlists, controller mappings and the update flow with local test data. It never runs an installer.
+- `npm run test:assistant` tests desktop settings and the assistant against simulated providers with a temporary user profile.
+- `npm run test:remote` briefly starts the local server with a disposable profile and pairs two touch browsers. It needs a private IPv4 network and Edge on Windows or Playwright Chromium on macOS.
 - `npm run test:desktop` drives Electron with Playwright and a temporary profile. Set `PROMPI_CHECK_MIDI=1` to include local MIDI access. Set `PROMPI_BINARY` to the packaged executable to test that copy.
 - `PROMPI_CHECK_OUTPUT=1` adds a two-monitor check to the desktop test. It briefly fills the first available extended monitor with sample lyrics, tests blackout and simulates a disconnect inside Electron. Run this outside show time.
 - `npm run package:mac` on macOS produces separate Apple Silicon and Intel bundles. `npm run package:win` on Windows produces an x64 application directory. Outputs go to `dist`.
@@ -169,4 +215,4 @@ For a stable release, the pushed tag must be the package version prefixed with `
 
 ## License
 
-[MIT](LICENSE). The application uses [Inter](https://rsms.me/inter/), [Lucide](https://lucide.dev/) and [PDF.js](https://mozilla.github.io/pdf.js/). Their license texts ship with the generated UI assets.
+[MIT](LICENSE). The application uses [Inter](https://rsms.me/inter/), [Lucide](https://lucide.dev/), [PDF.js](https://mozilla.github.io/pdf.js/) and [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator). License notices ship with the generated UI assets.

@@ -247,6 +247,42 @@
           </div>
         </div>
       </section>
+      <section class="wrap feature" id="preview" aria-labelledby="preview-title">
+        <div class="kicker">Development preview</div>
+        <h2 id="preview-title">Coming after <em>0.6.0.</em></h2>
+        <div class="preview-grid">
+          <article>
+            <h3>Run the show from the room</h3>
+            <p>Switch on the local server in Settings and scan a QR code. Use a phone for playback or a tablet for the full operator view. Remove one device while the others keep working.</p>
+            <div class="preview-options" role="group" aria-label="Remote screenshots">
+              <button aria-pressed="true">Devices</button>
+              <button aria-pressed="false">Phone</button>
+              <button aria-pressed="false">Tablet</button>
+            </div>
+            <button class="preview-image" aria-label="Enlarge remote screenshot">
+              <img loading="lazy" src="images/remote-settings.png" alt="Local server on with separate Remove buttons for Android phone #1 and iPad #2" />
+              <img loading="lazy" hidden src="images/remote-phone.png" alt="Phone remote #1 with large playback buttons and a speed control" />
+              <img loading="lazy" hidden src="images/remote-tablet.png" alt="Tablet remote #2 with the setlist, reading guide and playback controls" />
+              <i data-icon="maximize-2"></i>
+            </button>
+            <p class="preview-note">iPhone, iPad and Android browsers. Use trusted Wi-Fi only. Local traffic is unencrypted and paired devices can edit the show.</p>
+          </article>
+          <article>
+            <h3>Turn notes into a show draft</h3>
+            <p>Connect ChatGPT or Grok on the desktop. Attach a rehearsal file, ask the assistant to mark verses and review the result. Your performer sees the draft only when you choose Apply live.</p>
+            <div class="preview-options" role="group" aria-label="Assistant screenshots">
+              <button aria-pressed="true">Draft review</button>
+              <button aria-pressed="false">Sign-in</button>
+            </div>
+            <button class="preview-image" aria-label="Enlarge assistant screenshot">
+              <img loading="lazy" src="images/assistant-review.png" alt="Example chat with an attached rehearsal file and a proposed verse marker for Northern Lights" />
+              <img loading="lazy" hidden src="images/settings-assistant.png" alt="Assistant settings with ChatGPT and Grok sign-in options and an API key option for Grok" />
+              <i data-icon="maximize-2"></i>
+            </button>
+            <p class="preview-note">Simulated reply. Messages, attachments and permitted project text go to the selected provider. Closing chat disables its tools.</p>
+          </article>
+        </div>
+      </section>
       <section class="feature" id="broadcast" aria-labelledby="broadcast-title">
         <div class="wrap studio-grid">
           <div class="studio-copy">
@@ -395,6 +431,14 @@
               Yes. The desktop app reads your setlist locally on Windows and macOS. No account or
               internet connection is needed on stage. Import PDFs before rehearsal so you can check the
               layout and pace.
+            </p>
+          </details>
+          <details>
+            <summary>Can I control Prompi from my phone?</summary>
+            <p>
+              The <a href="#preview">development preview</a> supports phones and tablets on the
+              same local network. The remote and desktop assistant are still in development and
+              aren’t included in the 0.6.0 downloads.
             </p>
           </details>
           <details>

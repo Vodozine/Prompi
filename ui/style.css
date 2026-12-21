@@ -170,9 +170,284 @@ header button {
   color: #b5bfd3;
   flex: none;
 }
-#preferences {
-  width: min(470px, 90vw);
+#settings.serving {
+  color: #65e9be;
+  background: #65e9be14;
 }
+#preferences {
+  width: min(786px, 94vw);
+  height: min(660px, 92vh);
+  padding: 0;
+  overflow: hidden;
+  background: #24262e;
+}
+#preferences > .row {
+  padding: 14px 16px 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.settingsGrid {
+  display:grid;
+  grid-template-columns:196px minmax(0,1fr);
+  height:calc(100% - 63px);
+}
+#settingsNav {
+  background:#1d1f27;
+  padding:20px 12px;
+}
+#settingsNav button {
+  width:100%;
+  justify-content:flex-start;
+  min-height:42px;
+  padding-inline:13px;
+  margin-bottom:4px;
+}
+#settingsNav button[aria-pressed=true] {
+  background:#28518e80;
+  color:#a5d8ff;
+}
+#settingsPages {
+  padding: 6px 24px 24px;
+  overflow:auto;
+  scrollbar-width:thin;
+}
+#settingsPages [hidden] {display:none}
+#settingsPages h3 {font-size:19px;margin-bottom:6px}
+#settingsPages p,#accountNote {
+  font-size:13px;
+  color:#bfcbdd;
+  line-height:1.5;
+}
+#readingSettings .appearance {
+  width:100%;
+  padding:8px 0;
+}
+#displaySettings label,#displaySettings .row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-top:14px;
+}
+#displayChoices {
+  background:#12152080;
+  border-radius:14px;
+  padding:10px 14px;
+}
+#displayChoices button {
+  width:100%;
+  white-space:normal;
+  padding:10px;
+}
+#displayChoices #stopOutput {color:#ffa4a4}
+#keySettings .presets button,.provider button:not(.primary),#cancelLogin {
+  background:#ffffff10;
+  padding:0 13px;
+}
+.provider {
+  padding:18px;
+  border-radius:14px;
+  border:1px solid var(--line);
+  background:#12152080;
+  margin-block:16px;
+}
+#keyEntry input {
+  margin:0;
+  min-width:0;
+  flex:1;
+}
+#grokApproval {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  margin-top:14px;
+  padding:12px 14px;
+  border-radius:10px;
+  background:#28518e50;
+  color:#d0e4ff;
+  font-size:13px;
+  line-height:1.45;
+}
+#grokCode {
+  font:600 19px ui-monospace, monospace;
+  letter-spacing:.06em;
+  white-space:nowrap;
+  user-select:text;
+}
+#assistantButton {
+  color:#71ead9;
+  background:linear-gradient(130deg,#3d659a52,#683ba044);
+}
+#assistantPanel {
+  position:fixed;
+  inset:62px 18px auto auto;
+  width:410px;
+  height:min(610px,100vh - 82px);
+  border:1px solid #ffffff24;
+  border-radius:19px;
+  padding:0;
+  margin:0;
+  color:var(--ink);
+  background:linear-gradient(152deg,#2d3546,#1d2029 36%);
+  box-shadow:0 20px 70px #000a;
+}
+#assistantPanel:popover-open {
+  display:flex;
+  flex-direction:column;
+}
+.aiTop {
+  padding:13px 14px 13px 18px;
+  border-bottom:1px solid var(--line);
+}
+.aiTop > .icon {color:#7ae9da}
+#aiModel {
+  min-width:0;
+  font-size:12px;
+  margin-left:auto;
+  max-width:185px;
+}
+#aiLog {
+  flex:1;
+  min-height:0;
+  padding:16px;
+  overflow:auto;
+  scrollbar-width:thin;
+  user-select:text;
+}
+.aiEntry,.proposal {
+  line-height:1.55;
+  font-size:14px;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  padding:12px;
+  margin-bottom:12px;
+  border-radius:14px;
+  background:#ffffff09;
+}
+.aiEntry.mine {margin-left:28px;background:#225a9a}
+.aiEntry.intro {font-weight:630}
+.aiEntry.intro p,.aiEntry.working {color:#b8c5d8;font-size:13px;font-weight:430}
+.proposal {border:1px solid #83c2ff3b}
+.proposal summary {cursor:pointer;color:#b0d6ff}
+.proposal pre {
+  font:inherit;
+  white-space:pre-wrap;
+  max-height:200px;
+  overflow:auto;
+}
+.proposal button,.intro button,#lookup {
+  background:#427ed42b;
+  color:#aed6ff;
+  white-space:normal;
+  text-align:left;
+}
+.intro button {margin-top:8px;width:100%;justify-content:start}
+#aiForm {
+  margin:0 14px;
+  border:1px solid #ffffff24;
+  border-radius:13px;
+  background:#11141c;
+  padding:9px;
+}
+#aiForm:focus-within {border-color:#6bb9ff}
+#aiForm textarea {
+  background:none;
+  resize:none;
+  width:100%;
+  font-size:14px;
+  height:74px;
+  min-height:0;
+  box-shadow:none;
+  outline:0;
+  border:none;
+  margin:0;
+  padding:4px;
+}
+#aiFiles {display:flex;flex-wrap:wrap;padding:0 14px;max-height:78px;overflow:auto}
+#aiFiles button {color:#a5d4ff;white-space:normal;overflow-wrap:anywhere}
+#aiSend {margin-left:auto;padding-inline:14px}
+#shareLabel {margin:12px 18px 16px;font-size:12px;color:#c9d5e5}
+#shareLabel input {margin-right:6px}
+#assistantSettings .row {flex-wrap:wrap}
+#settingsPages #remoteSettings .row {
+  justify-content:space-between;
+}
+#serverToggle {
+  margin-left: auto;
+  background: #414757;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+#serverToggle::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#serverToggle[aria-checked='true'] {
+  background: #186c58;
+  color: #effff9;
+  flex-direction: row-reverse;
+}
+#network {
+  width: 100%;
+  margin-top: 10px;
+}
+#networkError {
+  color: #ffca88;
+}
+#pairing:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+#pairCode:not([hidden]) {
+  border-radius: 9px;
+  image-rendering: pixelated;
+}
+#pairHint {
+  line-height: 1.45;
+  color: #bdc3d2;
+  font-size: 13px;
+}
+#invite {
+  background: #344666;
+}
+#pairedDevices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#pairedDevices:not(:empty) {
+  margin-top: 14px;
+}
+#pairedDevices li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 9px;
+  font-size: 14px;
+  font-weight: 580;
+}
+#pairedDevices span {
+  font-size: 12px;
+  color: #b6c1d6;
+}
+#pairedDevices .online {
+  color: #6be7bc;
+}
+#pairedDevices button {
+  margin-left: auto;
+  padding-inline: 13px;
+  background: #ff777712;
+  color: #ffacac;
+}
+#pairedDevices button:hover {
+  background: #ff77772e;
+}
+#remoteSettings,
 .software {
   margin-top: 18px;
   padding: 18px;

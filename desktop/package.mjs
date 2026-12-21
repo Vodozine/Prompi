@@ -7,6 +7,8 @@ if (process.platform !== target || !['win32', 'darwin'].includes(target)) {
   throw Error('Package on the target operating system.')
 }
 await access('ui/assets/icons.svg')
+await access('ui/assets/qrcode.mjs')
+await access('node_modules/jose/dist/webapi/index.js')
 await access('ui/assets/logo.svg')
 await access('ui/assets/wordmark.svg')
 await access('ui/assets/icon.png')
@@ -27,7 +29,10 @@ const outputs = await packager({
   ignore: (path) =>
     !!path &&
     path !== '/' &&
-    !/^\/(ui(\/|$)|desktop(\/(main|preload|output|output-preload|updates)\.cjs|)$|package\.json$|LICENSE$)/.test(
+    !/^\/node_modules(?:\/jose(?:\/(?:dist(?:\/webapi(?:\/.*)?)?|package\.json|LICENSE\.md))?)?$/.test(
+      path,
+    ) &&
+    !/^\/(ui(\/|$)|desktop(\/(main|preload|output|output-preload|updates|remote|accounts|assistant)\.cjs|)$|package\.json$|LICENSE$)/.test(
       path,
     ),
 })

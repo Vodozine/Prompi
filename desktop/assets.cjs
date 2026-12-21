@@ -6,7 +6,7 @@ fs.mkdirSync(out, { recursive: true })
 for (const name of ['logo.svg', 'wordmark.svg', 'icon.png'])
   fs.copyFileSync(path.join(__dirname, '../website/images', name), path.join(out, name))
 const icons = `play pause skip-forward skip-back chevron-down chevron-up plus minus
-  grip-vertical ellipsis pencil folder-open file-plus-2 folder-plus upload download
+  grip-vertical ellipsis pencil folder-open file-plus-2 folder-plus upload download sparkles paperclip send
   list-music keyboard maximize minimize flip-horizontal-2 type x trash-2 copy
   arrow-up arrow-down check gauge rotate-ccw panel-left sliders-horizontal
   audio-lines corner-down-right mouse-pointer-2 music-2 undo-2 monitor message-square-text eye-off eye`.split(
@@ -28,6 +28,7 @@ fs.writeFileSync(
 )
 for (const [src, dest] of [
   ['lucide-static/LICENSE', 'Lucide-LICENSE.txt'],
+  ['qrcode-generator/dist/qrcode.mjs', 'qrcode.mjs'],
   ['@fontsource-variable/inter/LICENSE', 'Inter-LICENSE.txt'],
   ['@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'inter.woff2'],
 ])
