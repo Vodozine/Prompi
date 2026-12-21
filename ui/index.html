@@ -59,6 +59,10 @@
           <div id="ruler" aria-label="Set timeline"></div>
         </div>
         <input id="bannerFile" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" hidden />
+        <label class="continuous" title="Scroll straight into the next song at its own speed">
+          Continuous play
+          <input id="continuous" type="checkbox" />
+        </label>
         <div id="timeline" aria-label="Song timeline"></div>
         <div class="add">
           <button id="import" data-icon="upload" title="Import PDFs, images or text files">
@@ -71,6 +75,9 @@
         <div class="sethead">
           <div class="row">
             <label class="eyebrow" for="showTitle">Full Show</label>
+            <button id="expandScript" data-icon="maximize" title="Edit in the whole window">
+              Edit show
+            </button>
             <button id="newShow" data-icon="file-plus-2" title="New show"></button>
           </div>
           <input id="showTitle" placeholder="Untitled show" aria-label="Show title" />
@@ -88,22 +95,95 @@
             Song
           </button>
         </div>
-        <div id="chapters" aria-label="Show chapters"></div>
-        <div class="showEditor">
-          <div class="row">
-            <label for="showText">Live script</label>
-            <button id="findLine" title="Find the current line in the editor">Find line</button>
-          </div>
-          <textarea
-            id="showText"
-            placeholder="Start each song with # and its title.&#10;&#10;# Northern Lights&#10;[Verse 1]&#10;We took the long way home"
-          ></textarea>
-          <p id="showHint"></p>
-          <div class="row">
-            <button id="revertShow" data-icon="undo-2">Revert</button>
-            <button id="applyShow" class="primary" data-icon="check">Apply live</button>
-          </div>
+        <div id="chapters" aria-label="Show chapters">
+          <div id="liveParts" aria-label="Current song sections"></div>
+          <div id="draftSections" class="draftSections" hidden></div>
         </div>
+        <dialog open id="scriptDialog" aria-label="Full Show editor">
+          <div class="row editorBar">
+            <button
+              id="outlineToggle"
+              data-icon="panel-left"
+              aria-controls="outlinePanel"
+              aria-expanded="true"
+              title="Toggle script outline"
+            ></button>
+            <label for="editorTitle" class="eyebrow">Full Show</label>
+            <input id="editorTitle" placeholder="Untitled show" aria-label="Edit show title" />
+            <input
+              type="search"
+              id="scriptSearch"
+              placeholder="Find in script"
+              aria-label="Find in script"
+            />
+            <button id="searchPrev" data-icon="chevron-up" title="Previous match"></button>
+            <button id="searchNext" data-icon="chevron-down" title="Next match"></button>
+            <button id="closeScript" title="Return to the operator view and keep the draft">
+              Done
+            </button>
+          </div>
+          <div id="editorBody">
+            <div class="outlinePanel" id="outlinePanel">
+              <div class="row"><strong>Script outline</strong><span id="outlineCount"></span></div>
+              <div id="scriptOutline"></div>
+              <p class="outlineHelp">Drag songs to reorder. Drag sections within a song.</p>
+            </div>
+            <div
+              id="outlineSizer"
+              class="extraMarker"
+              role="separator"
+              tabindex="0"
+              aria-label="Resize script outline"
+              aria-orientation="vertical"
+              aria-controls="outlinePanel"
+              title="Drag to resize. Double-click to reset."
+            ></div>
+            <div class="showEditor" id="scriptEditor">
+              <div class="row editorTop">
+                <button
+                  id="scriptToggle"
+                  data-icon="chevron-down"
+                  aria-expanded="true"
+                  aria-controls="markerTools showText showHint"
+                >
+                  Live script
+                </button>
+                <label for="showText" class="extraMarker">Live script</label>
+                <span id="draftBadge" hidden>Draft</span>
+                <div class="extraMarker editorZoom" role="group" aria-label="Editor text size">
+                  <button id="shrinkScript" data-icon="minus" title="Smaller editor text"></button>
+                  <button id="resetScriptSize" title="Reset editor text size"></button>
+                  <button id="growScript" data-icon="plus" title="Larger editor text"></button>
+                </div>
+                <button id="findLine" title="Find the current line in the editor">Find line</button>
+              </div>
+              <div id="markerTools" role="group" aria-label="Mark the selected line">
+                <button data-mark="Song" title="Use this line as a song title">Song</button>
+                <button data-mark="Verse">Verse</button>
+                <button data-mark="Chorus">Chorus</button>
+                <button data-mark="Bridge">Bridge</button>
+                <button
+                  id="moreMarkers"
+                  data-icon="ellipsis"
+                  title="More markers"
+                  popovertarget="markerMenu"
+                ></button>
+              </div>
+              <div id="markerMenu" popover="auto" aria-label="Marker choices"></div>
+              <textarea
+                id="showText"
+                aria-label="Live script"
+                spellcheck="false"
+                placeholder="Paste your script here. Click a title line and choose Song, or click a lyric and choose Verse, Chorus or Bridge."
+              ></textarea>
+              <p id="showHint"></p>
+              <div class="row scriptActions">
+                <button id="revertShow" data-icon="undo-2">Revert</button>
+                <button id="applyShow" class="primary" data-icon="check">Apply live</button>
+              </div>
+            </div>
+          </div>
+        </dialog>
         <div class="add">
           <button id="openShow" data-icon="folder-open">Open file</button>
           <button id="exportShow" data-icon="download">Export</button>
@@ -154,10 +234,15 @@
       <header>
         <button id="collapse" data-icon="panel-left" title="Toggle sidebar"></button>
         <div class="divider"></div>
-        <span id="current"></span>
+        <button id="current" title="Jump within the current song"></button>
         <button id="edit" data-icon="pencil" title="Edit song"></button>
         <button id="pdfView" hidden></button>
-        <button id="sections" data-icon="list-music" title="Song sections" popovertarget="sectionPanel">
+        <button
+          id="sections"
+          data-icon="list-music"
+          title="Song sections"
+          popovertarget="sectionPanel"
+        >
           <span>Sections</span>
         </button>
         <div class="spacer"></div>
@@ -240,7 +325,9 @@
       <button id="stagePrev" data-icon="skip-back" title="Previous song"></button>
       <button id="stagePlay" title="Play"></button>
       <button id="stageNext" data-icon="skip-forward" title="Next song"></button>
-      <button id="stageSections" data-icon="list-music" popovertarget="sectionPanel">Sections</button>
+      <button id="stageSections" data-icon="list-music" popovertarget="sectionPanel">
+        Sections
+      </button>
       <button id="exit" data-icon="minimize">Exit stage</button>
     </div>
     <section id="sectionPanel" popover="auto" aria-label="Song sections">
@@ -251,6 +338,20 @@
       <div id="sectionSong"></div>
       <div id="sectionList" aria-label="Section order"></div>
       <p>Drag to reorder. Click a section to jump to it.</p>
+    </section>
+    <section id="songJump" popover="auto" aria-label="Jump within the current song">
+      <div class="row">
+        <strong id="jumpTitle"></strong>
+        <button id="jumpView">All lyrics</button>
+        <button
+          data-icon="x"
+          title="Close song"
+          popovertarget="songJump"
+          popovertargetaction="hide"
+        ></button>
+      </div>
+      <div id="jumpRows"></div>
+      <div id="jumpDraft" class="draftSections" hidden></div>
     </section>
     <div id="menu" popover="auto"></div>
     <form id="composer" popover="auto">

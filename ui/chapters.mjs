@@ -2,7 +2,7 @@ import { inPageView, lines, pdfSteps, move } from './model.mjs'
 
 // Titles in text scripts travel with their lyrics. Ordinary [Verse] and
 // [Chorus] cues stay inside the song. An unmarked opening is still movable.
-const heading = /^#\s+(.+)$/
+export const heading = /^#\s+(.+)$/
 export function showTextForReader(text) {
   return lines(text)
     .map((row) => row.replace(heading, '[$1]'))
@@ -95,7 +95,7 @@ export function markPage(song, position, key, title) {
   return true
 }
 
-const cue = /^\[(.+)\]$/
+export const cue = /^\[(.+)\]$/
 export function sectionsFor(song, chapter) {
   if (inPageView(song)) {
     return chapter.parts.map(({ cut, start, length }, id) => ({

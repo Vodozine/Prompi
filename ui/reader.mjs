@@ -15,40 +15,63 @@ export function createReader(root) {
   const lyrics = root.querySelector('#lyrics')
   const guide = root.querySelector('#guide')
   let offsets = [0]
+  const pageBands = new Map()
   let pageSteps = 0,
     stepHeight = 0
 
-  function script(text, pages, cuts) {
+  function appendPages(container, pages, cuts) {
+    for (const [i, page] of pageSlices(pages, cuts).entries()) {
+      const img = new Image(page.width, page.height)
+      img.alt = 'Page ' + (i + 1)
+      img.draggable = false
+      // Reserve the full scroll distance without decoding a whole songbook at once.
+      img.style.aspectRatio = page.width + ' / ' + page.height
+      if (i > 1 || container !== lyrics) img.loading = 'lazy'
+      img.src = page.src
+      if (page.top > 0 || page.bottom < 1) {
+        const clip = document.createElement('section')
+        clip.style.overflow = 'hidden'
+        clip.style.aspectRatio = page.width + ' / ' + page.height * (page.bottom - page.top)
+        img.style.transform = 'translateY(' + -page.top * 100 + '%)'
+        clip.append(img)
+        container.append(clip)
+      } else container.append(img)
+    }
+  }
+
+  function appendLine(value, title) {
+    const line = document.createElement('div')
+    const cue = value.trim().match(/^\[(.+)\]$/)
+    if (title) line.className = 'cue songTitle'
+    else if (cue) line.className = 'cue'
+    line.textContent = title ?? (cue ? cue[1] : value)
+    lyrics.append(line)
+  }
+
+  function appendText(text, titles) {
+    if (text == null) return
+    for (const [i, value] of lines(text).entries()) appendLine(value, titles?.get(i))
+  }
+
+  function script({ text, pages, cuts, titles, sequence }) {
     lyrics.replaceChildren()
+    pageBands.clear()
     pageSteps = pages ? pdfSteps(pages) : 0
     lyrics.classList.toggle('pages', !!pages)
-    if (pages) {
-      for (const [i, page] of pageSlices(pages, cuts).entries()) {
-        const img = new Image(page.width, page.height)
-        img.alt = 'Page ' + (i + 1)
-        img.draggable = false
-        // Reserve the full scroll distance without decoding a whole songbook at once.
-        img.style.aspectRatio = page.width + ' / ' + page.height
-        if (i > 1) img.loading = 'lazy'
-        img.src = page.src
-        if (page.top > 0 || page.bottom < 1) {
-          const clip = document.createElement('section')
-          clip.style.overflow = 'hidden'
-          clip.style.aspectRatio = page.width + ' / ' + page.height * (page.bottom - page.top)
-          img.style.transform = 'translateY(' + -page.top * 100 + '%)'
-          clip.append(img)
-          lyrics.append(clip)
-        } else lyrics.append(img)
+    if (pages) return appendPages(lyrics, pages, cuts)
+    if (!sequence) return appendText(text, titles && new Map(titles))
+    for (const [i, song] of sequence.entries()) {
+      if (i) appendLine('', song.title)
+      if (!song.pages) {
+        appendText(song.text)
+        continue
       }
-      return
-    }
-    if (text == null) return
-    for (const value of lines(text)) {
-      const line = document.createElement('div')
-      const cue = value.trim().match(/^\[(.+)\]$/)
-      if (cue) line.className = 'cue'
-      line.textContent = cue ? cue[1] : value
-      lyrics.append(line)
+      const strip = document.createElement('article')
+      strip.className = 'pages'
+      strip.dataset.steps = pdfSteps(song.pages)
+      if (song.image) strip.dataset.image = 'true'
+      appendPages(strip, song.pages, song.cuts)
+      lyrics.append(strip)
     }
   }
 
@@ -79,8 +102,27 @@ export function createReader(root) {
       return
     }
     guide.style.height = ''
-    offsets = [...lyrics.children].map((el) => el.offsetTop)
-    offsets.push(lyrics.offsetHeight)
+    // Use the same logical steps on both screens, measuring wrapped lines
+    // and page strips locally. No DOM swap or scroll reset at song boundaries.
+    offsets = []
+    pageBands.clear()
+    const center = prefs.size * 0.755
+    for (const strip of lyrics.querySelectorAll('.pages'))
+      strip.classList.toggle('night', strip.dataset.image ? prefs.invertImage : prefs.darkPaper)
+    for (const node of lyrics.children) {
+      const top = node.offsetTop
+      const count = Number(node.dataset.steps)
+      if (!count) {
+        offsets.push(top + center)
+        continue
+      }
+      const height = node.offsetHeight / count
+      for (let i = 0; i < count; i++) {
+        pageBands.set(offsets.length, height)
+        offsets.push(top + i * height)
+      }
+    }
+    offsets.push(lyrics.offsetHeight + (pageBands.has(offsets.length - 1) ? 0 : center))
   }
 
   function paint(position) {
@@ -92,7 +134,11 @@ export function createReader(root) {
     const line = clamp(position, 0, offsets.length - 1)
     const i = Math.floor(line)
     const y = offsets[i] + (line - i) * ((offsets[i + 1] ?? offsets[i]) - offsets[i])
-    lyrics.style.transform = 'translateY(calc(-.755em - ' + y + 'px))'
+    if (pageBands.size) {
+      const height = pageBands.get(Math.min(i, offsets.length - 2))
+      guide.style.height = height ? 'calc(' + height + 'px * var(--band))' : ''
+    }
+    lyrics.style.transform = 'translateY(' + -y + 'px)'
     return line
   }
 

@@ -55,6 +55,38 @@ jobs:
           codesign --verify --deep --strict "$RUNNER_TEMP/test/Prompi.app"
           export PROMPI_BINARY="$RUNNER_TEMP/test/Prompi.app/Contents/MacOS/Prompi"
           npm run test:desktop
+      - name: Build Mac installers and verify the extracted payloads
+        if: runner.os == 'macOS'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          for arch in arm64 x64; do
+            app="dist/Prompi-darwin-$arch/Prompi.app"
+            pkg="dist/Prompi-$version-mac-$arch.pkg"
+            work="$RUNNER_TEMP/pkg-$arch"
+            mkdir -p "$work/root"
+            ditto "$app" "$work/root/Prompi.app"
+            pkgbuild --analyze --root "$work/root" "$work/components.plist"
+            # Always replace the Applications copy, never a user's backup bundle.
+            python3 - "$work/components.plist" <<'PY'
+          import plistlib, sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          bundles = plistlib.loads(path.read_bytes())
+          for bundle in bundles:
+              bundle["BundleIsRelocatable"] = False
+          path.write_bytes(plistlib.dumps(bundles))
+          PY
+            pkgbuild --root "$work/root" --component-plist "$work/components.plist" \
+              --install-location /Applications --identifier io.github.vodozine.prompi \
+              --version "$version" "$pkg"
+            pkgutil --expand-full "$pkg" "$work/expanded"
+            unpacked="$work/expanded/Payload/Prompi.app"
+            codesign --verify --deep --strict "$unpacked"
+            for file in MacOS/Prompi Resources/app.asar; do
+              cmp "$app/Contents/$file" "$unpacked/Contents/$file"
+            done
+            test "$(plutil -extract CFBundleShortVersionString raw "$unpacked/Contents/Info.plist")" = "$version"
+          done
       - name: Package and exercise Windows x64
         if: runner.os == 'Windows'
         run: |
@@ -77,6 +109,7 @@ jobs:
           name: Prompi-${{ runner.os }}
           path: |
             dist/*.zip
+            dist/*.pkg
             dist/*-Setup.exe
           if-no-files-found: error
           compression-level: 0
@@ -99,9 +132,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           installer="dist/Prompi-${GITHUB_REF_NAME#v}-Windows-x64-Setup.exe"
-          for file in "$installer" dist/Prompi-mac-arm64.zip dist/Prompi-mac-x64.zip; do
+          assets=("$installer" dist/Prompi-mac-{arm64,x64}.zip dist/Prompi-${GITHUB_REF_NAME#v}-mac-{arm64,x64}.pkg)
+          for file in "${assets[@]}"; do
             test -s "$file"
+            sha256sum "$file"
           done
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --title "Prompi $GITHUB_REF_NAME" --generate-notes \
-            "$installer" dist/Prompi-mac-arm64.zip dist/Prompi-mac-x64.zip
+            "${assets[@]}"

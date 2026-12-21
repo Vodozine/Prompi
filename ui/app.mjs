@@ -8,16 +8,18 @@ import {
   song,
   readSet,
   showFile,
-  editedPosition,
   lines,
   inPageView,
   songLength,
+  continuousSet,
   demo,
   displayedLine,
   stepDuration,
 } from './model.mjs'
 import { createReader, orientationTransform } from './reader.mjs'
 import { imageFile, importImage } from './images.mjs'
+import { setupEditor, selectInEditor, changedMarkers } from './markers.mjs'
+import { setupSongJump, songChapter } from './song-jump.mjs'
 import {
   chaptersFor,
   chapterAt,
@@ -80,10 +82,8 @@ let position = 0,
   lastTime
 let outputId = null,
   black = false,
-  sentText,
-  sentPages,
-  sentCuts,
-  promptText
+  sentScript,
+  script = {}
 let performerMessage = '',
   messageTimer
 let autoSave = true,
@@ -96,9 +96,31 @@ let fullShow = false,
   setPosition = 0,
   showPosition = 0
 const active = () => (fullShow ? show : set.songs[index()])
+const continuous = () => !fullShow && $('continuous').checked
+let entry
+const transportEnd = () => entry?.length ?? preview.end
+const hasNextEntry = () => !!script.sequence?.[index() + 1]
 const pad = (n) => String(n).padStart(2, '0')
 const clock = (seconds) => Math.floor(seconds / 60) + ':' + pad(Math.floor(seconds % 60))
-const duration = (s) => (60 * songLength(s)) / s.speed
+const duration = (s) =>
+  (60 * (songLength(s) + Number(continuous() && s !== set.songs.at(-1)))) / s.speed
+const songJump = setupSongJump({
+  context: () => ({
+    song: active(),
+    activeChapter: chapters[currentChapter],
+    line: Number($('seek').value),
+  }),
+  cue: (line) => {
+    jumpTo(line)
+    paint()
+  },
+  reorder: (chapter, from, to) => reorderSection(from, to, chapter, true),
+  enableOrdering,
+  sectionActions,
+  icon,
+  clock,
+})
+songJump.attach($('current'))
 const report = (err) => notice(err.message || String(err), 6000)
 function notice(text, ms = 2600) {
   $('toast').textContent = text
@@ -112,23 +134,18 @@ function syncOutput(withLayout = false) {
   if (outputId === null) return
   const s = active()
   const clock = {
-    position,
+    position: (entry?.start ?? 0) + position,
     steps,
     black,
     rate: playing && s ? s.speed : 0,
     at: performance.timeOrigin + (playing ? lastTime : performance.now()),
   }
   const data = { clock, message: performerMessage }
-  const pages = inPageView(s) ? s.pages : null
-  const text = pages ? null : promptText
-  const cuts = pages ? s.pageChapters : null
-  if (sentText !== text || sentPages !== pages) {
-    sentText = data.text = text
-    sentPages = data.pages = pages
-    sentCuts = data.cuts = cuts
-    withLayout = true
-  } else if (sentCuts !== cuts) {
-    sentCuts = data.cuts = cuts
+  if (sentScript !== script) {
+    // A page reorder only changes cut positions, not the embedded images.
+    if (script.pages && sentScript?.pages === script.pages) data.cuts = script.cuts
+    else data.script = script
+    sentScript = script
     withLayout = true
   }
   if (withLayout) data.prefs = readerPrefs()
@@ -136,7 +153,7 @@ function syncOutput(withLayout = false) {
 }
 
 function readerPrefs() {
-  return active()?.image ? { ...prefs, darkPaper: prefs.invertImage } : prefs
+  return !entry && active()?.image ? { ...prefs, darkPaper: prefs.invertImage } : prefs
 }
 
 function setMessage(text, seconds = 0) {
@@ -230,8 +247,7 @@ api.onOutput(({ screens, target, message }) => {
   if (changed) {
     outputId = target
     black = false
-    sentText = undefined
-    sentPages = undefined
+    sentScript = undefined
     $('composer').hidePopover()
     $('messageText').value = ''
     setMessage('')
@@ -272,6 +288,7 @@ async function storeSession() {
       set,
       index: index(),
       prefs,
+      editorLayout: editor.layout,
       bindings,
       fullShow,
       show: show && showFile(show),
@@ -325,6 +342,7 @@ function list() {
     el.querySelector('.trackname').textContent = s.title
     el.querySelector('.duration').textContent = clock(duration(s))
     el.querySelector('.pick').title = s.title
+    if (current) songJump.attach(el.querySelector('.pick'))
     el.querySelector('.pick').onclick = () => {
       if (!current) select(s.id)
     }
@@ -340,74 +358,101 @@ function list() {
   for (const id of ['prev', 'stagePrev']) $(id).disabled = i <= 0
   for (const id of ['next', 'stageNext']) $(id).disabled = i < 0 || i >= set.songs.length - 1
 }
-function reorder(id, target) {
-  if (move(set.songs, id, target)) {
-    list()
-    save()
-  }
+function setChanged() {
+  if (continuous()) render(true)
+  else list()
+  save()
 }
-function enableOrdering(timeline, moveRow) {
+function reorder(id, target) {
+  if (move(set.songs, id, target)) setChanged()
+}
+function enableOrdering(timeline, moveRow, selector = '.track', scroller = timeline) {
   const dragType = 'application/x-prompi-' + timeline.id.toLowerCase()
-  let dragged
+  let dragged, dragRows
+  // A draft lists both songs and sections. Only peers can trade places.
+  function peers(row) {
+    return [...timeline.children].filter(
+      (el) => el.matches(selector) && el.dataset.group === row.dataset.group,
+    )
+  }
   function clearMark() {
     timeline
       .querySelectorAll('.before,.after')
       .forEach((el) => el.classList.remove('before', 'after'))
   }
-  function dropAt(e) {
-    const rows = [...timeline.children]
-    const before = rows.find(
-      (el) => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2,
+  function dropAt(e, rows) {
+    const target = e.target.closest(selector)
+    if (
+      dragged.dataset.group &&
+      dragged.dataset.group !== 'songs' &&
+      target &&
+      target.dataset.group !== dragged.dataset.group
     )
-    if (before) {
-      before.classList.add('before')
-      return rows.indexOf(before)
+      return -1
+    // The outline can have thousands of markers. Only measure nearby rows.
+    let low = 0,
+      high = rows.length
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      const rect = rows[mid].getBoundingClientRect()
+      if (e.clientY < rect.top + rect.height / 2) high = mid
+      else low = mid + 1
     }
-    rows.at(-1)?.classList.add('after')
-    return rows.length
+    if (rows[low]) rows[low].classList.add('before')
+    else rows.at(-1)?.classList.add('after')
+    return low
   }
   timeline.onkeydown = (e) => {
     if (!e.altKey || !['ArrowDown', 'ArrowUp'].includes(e.code)) return
-    const from = [...timeline.children].indexOf(e.target.closest('.track'))
+    const row = e.target.closest(selector)
+    if (!row) return
+    const rows = peers(row)
+    const from = rows.indexOf(row)
     const to = from + (e.code === 'ArrowDown' ? 1 : -1)
-    if (from < 0 || !timeline.children[to]) return
+    if (from < 0 || !rows[to]) return
     e.preventDefault()
-    moveRow(from, to)
-    timeline.children[to]?.querySelector('.pick').focus()
+    moveRow(from, to, rows)
+    const moved = peers(row)[to]
+    if (moved) (moved.querySelector('.pick,.jumpSection') || moved).focus()
   }
   timeline.ondragstart = (e) => {
-    const from = [...timeline.children].indexOf(e.target.closest('.track'))
-    if (from < 0) return
-    dragged = timeline.children[from]
+    dragged = e.target.closest(selector)
+    if (!dragged) return
+    dragRows = peers(dragged)
+    const from = dragRows.indexOf(dragged)
     e.dataTransfer.setData(dragType, String(from))
     e.dataTransfer.effectAllowed = 'move'
   }
   timeline.ondragover = (e) => {
-    if (!e.dataTransfer.types.includes(dragType)) return
+    if (!dragged?.isConnected || !e.dataTransfer.types.includes(dragType)) return
     e.preventDefault()
     clearMark()
-    const rect = timeline.getBoundingClientRect()
-    if (e.clientY < rect.top + 32) timeline.scrollTop -= 18
-    if (e.clientY > rect.bottom - 32) timeline.scrollTop += 18
-    dropAt(e)
+    const rect = scroller.getBoundingClientRect()
+    if (e.clientY < rect.top + 32) scroller.scrollTop -= 18
+    if (e.clientY > rect.bottom - 32) scroller.scrollTop += 18
+    e.dataTransfer.dropEffect = dropAt(e, dragRows) < 0 ? 'none' : 'move'
   }
   timeline.ondragleave = clearMark
   timeline.ondragend = () => {
-    dragged = null
+    dragged = dragRows = null
     clearMark()
   }
   timeline.ondrop = (e) => {
     const id = e.dataTransfer.getData(dragType)
-    if (!id || !timeline.children[Number(id)]) return
+    if (!id || !dragged?.isConnected) return
     e.stopPropagation()
     e.preventDefault()
-    const spot = dropAt(e)
+    const rows = dragRows
+    const spot = dropAt(e, rows)
     clearMark()
-    if (timeline.children[Number(id)] !== dragged) return
-    moveRow(Number(id), spot - Number(Number(id) < spot))
+    const from = Number(id)
+    if (spot < 0 || rows[from] !== dragged) return
+    dragged = dragRows = null
+    moveRow(from, spot - Number(from < spot), rows)
   }
 }
 enableOrdering(timeline, (from, to) => reorder(set.songs[from].id, to))
+$('continuous').onchange = () => render()
 
 function select(id) {
   play(false)
@@ -417,14 +462,16 @@ function select(id) {
   if (stage && active()) notice(active().title + ' · Paused', 1800)
   save()
 }
-function render() {
+function render(keepJump = false) {
+  if (!keepJump) songJump.close()
   chapters = fullShow ? chaptersFor(show) : []
   currentChapter = -1
   list()
   timeline.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
   const s = active()
   $('current').textContent = s?.title || (fullShow ? 'Full Show' : 'No song selected')
-  $('edit').title = fullShow ? 'Edit live script' : 'Edit song'
+  $('current').disabled = !s
+  $('edit').title = fullShow ? 'Edit show in the whole window' : 'Edit song'
   $('sections').disabled = !s
   if (!s) sectionPanel.hidePopover()
   sectionChapter = null
@@ -436,49 +483,92 @@ function render() {
     ? 'Drop one text file, PDF or image here, or write in the sidebar.'
     : 'Drop PDFs, images or text files here or start writing.'
   $('first').innerHTML = fullShow ? icon('folder-open') + 'Open file' : icon('plus') + 'New song'
-  if (fullShow) updateEditor()
+  updateEditor()
   $('empty').hidden = !!s
-  for (const id of ['edit', 'toggle', 'stage', 'seek', 'speed', 'slower', 'faster', 'up', 'down'])
+  for (const id of ['toggle', 'stage', 'seek', 'speed', 'slower', 'faster', 'up', 'down'])
     $(id).disabled = !s
+  $('edit').disabled = !s && !fullShow
+  if (continuous() && s) {
+    script = { sequence: continuousSet(set.songs) }
+  } else if (inPageView(s)) {
+    script = { pages: s.pages, cuts: s.pageChapters }
+  } else {
+    script = {
+      text: fullShow && s ? showTextForReader(s.text) : s?.text,
+      titles: chapters.filter((c) => c.marked).map((c) => [c.start, c.title]),
+    }
+  }
+  entry = script.sequence?.[index()]
+  preview.script(script)
+  songControls(s)
+  renderChapters()
+  layout()
+  // Full Show refreshes on its new chapter object during layout.
+  if (keepJump && !fullShow) songJump.refresh()
+  playButtons()
+}
+function songControls(s) {
   $('pdfView').hidden = !s?.pages
   $('pdfView').textContent = inPageView(s) ? (s.image ? 'Image ▾' : 'PDF ▾') : 'Text ▾'
   $('pdfView').title = 'Choose original view or editable text'
-  promptText = fullShow && s ? showTextForReader(s.text) : (s?.text ?? null)
-  preview.script(promptText, inPageView(s) ? s.pages : null, s?.pageChapters)
   $('markers').replaceChildren()
-  const rows = $('lyrics').children
+  const rows = inPageView(s) || !s ? [] : lines(entry ? s.text : script.text)
   for (let i = 1; i < rows.length; i++) {
-    if (!rows[i].classList.contains('cue')) continue
+    if (!/^\[.+\]$/.test(rows[i].trim())) continue
     const mark = document.createElement('i')
-    mark.style.left = (i / rows.length) * 100 + '%'
+    mark.style.left = (i / (entry?.length ?? rows.length)) * 100 + '%'
     $('markers').append(mark)
   }
-  renderChapters()
   updateRate()
-  layout()
-  playButtons()
 }
 function layout() {
   const view = readerPrefs()
   preview.layout(outputId === null ? view : { ...view, mirror: false, flip: false, safeArea: 0 })
   updateGlass()
-  $('seek').max = preview.end
+  $('seek').max = transportEnd()
   paint(false)
   syncOutput(true)
 }
+// Keep the strip in place. Only the transport, controls and song-local
+// coordinates change when the first line of the next song reaches the guide.
+function advanceSet() {
+  let i = index()
+  while (position >= entry.length && script.sequence[i + 1]) {
+    const seconds = ((position - entry.length) * 60) / set.songs[i].speed
+    entry = script.sequence[++i]
+    position = (seconds * set.songs[i].speed) / 60
+  }
+  const song = set.songs[i]
+  selected = song.id
+  sectionChapter = null
+  list()
+  if (!timeline.matches(':hover, :focus-within'))
+    timeline.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
+  $('current').textContent = song.title
+  songControls(song)
+  $('seek').max = entry.length
+  songJump.refresh(position)
+}
 function paint(send = true) {
-  const end = preview.end
+  // A drag at the end of the song-local slider must not scrub through the whole set.
+  if (entry && position >= entry.length && hasNextEntry() && !$('seek').matches(':active')) {
+    advanceSet()
+    send = true
+  }
+  const end = transportEnd()
   position = clamp(position, 0, end)
   const now = timestamp()
   while (steps.length && now >= steps[0].at + stepDuration) steps.shift()
-  const line = preview.paint(displayedLine(position, steps, now))
+  const start = entry?.start ?? 0
+  const line = Math.max(0, preview.paint(start + displayedLine(position, steps, now)) - start)
   if (fullShow) trackChapter(line)
+  songJump.track(line)
   if (sectionPanel.matches(':popover-open')) trackSection(line)
   $('seek').value = line
   $('seek').style.setProperty('--done', (end ? (line / end) * 100 : 0) + '%')
   const time = clock((line * 60) / (active()?.speed || 1))
   if ($('elapsed').textContent !== time) $('elapsed').textContent = time
-  if (playing && position === end) play(false)
+  if (playing && position === end && !hasNextEntry()) play(false)
   else if (send) syncOutput()
 }
 function jumpTo(line) {
@@ -486,7 +576,7 @@ function jumpTo(line) {
   position = line
 }
 function stepLine(direction) {
-  const target = clamp(position + direction, 0, preview.end)
+  const target = clamp(position + direction, 0, transportEnd())
   if (target === position) return
   steps.push({ at: timestamp(), delta: target - position })
   position = target
@@ -521,7 +611,7 @@ function play(on) {
   playing = on && !!active()
   if (playing) {
     $('toast').hidePopover()
-    if (position >= preview.end && !steps.length) position = 0
+    if (position >= transportEnd() && !steps.length && !hasNextEntry()) position = 0
     lastTime = performance.now()
     scheduleFrame()
   }
@@ -535,10 +625,9 @@ function changeRate(value, persist = true) {
   list()
   if (fullShow) {
     for (const [i, c] of chapters.entries())
-      chapterList.children[i].querySelector('.duration').textContent = clock(
-        (c.length * 60) / show.speed,
-      )
+      chapterRows[i].querySelector('.duration').textContent = clock((c.length * 60) / show.speed)
   }
+  if (fullShow) updatePartTimes()
   paint()
   if (persist) save()
 }
@@ -588,6 +677,9 @@ $('stagePlay').onclick = () => run('toggle')
 $('seek').oninput = (e) => {
   jumpTo(Number(e.target.value))
   paint()
+}
+$('seek').onchange = () => {
+  if (entry && position >= entry.length) paint()
 }
 reader.onclick = () => run('toggle')
 reader.onwheel = (e) => {
@@ -708,6 +800,7 @@ function showBar() {
   }, 1900)
 }
 function setStage(on, notify = true) {
+  songJump.close()
   sectionPanel.hidePopover()
   stage = on
   document.body.classList.toggle('stage', stage)
@@ -876,8 +969,24 @@ modal.onclose = () => {
   listening = null
 }
 
-// One operator panel follows the current song in every workspace. Only the
-// reordered script and its adjusted clock are sent to the performer.
+// Resolve Play next at click time as playback can advance with the list open.
+function sectionActions(row, parts, i, current, movePart) {
+  for (const [glyph, title, target] of [
+    ['corner-down-right', 'Play next', () => current() + Number(i > current())],
+    ['arrow-up', 'Move up', () => i - 1],
+    ['arrow-down', 'Move down', () => i + 1],
+  ]) {
+    const button = document.createElement('button')
+    button.className = 'sectionAction'
+    button.innerHTML = icon(glyph)
+    button.title = title
+    button.setAttribute('aria-label', title + ' · ' + parts[i].title)
+    button.disabled = !parts[target()]
+    button.onclick = () => movePart(i, target())
+    row.append(button)
+  }
+}
+
 const sectionPanel = $('sectionPanel')
 const sectionList = $('sectionList')
 let sectionChapter, sections, currentSection
@@ -887,9 +996,7 @@ function trackSection(line) {
   if (!s) return
   const chapter = fullShow ? chapters[currentChapter] : null
   if (!sectionChapter || (fullShow && sectionChapter !== chapter)) {
-    sectionChapter =
-      chapter ??
-      (inPageView(s) ? chaptersFor(s)[0] : { title: s.title, start: 0, length: songLength(s) })
+    sectionChapter = chapter ?? songChapter(s)
     sections = sectionsFor(s, sectionChapter)
     $('sectionSong').textContent = sectionChapter.title
     currentSection = -2
@@ -909,18 +1016,7 @@ function trackSection(line) {
         jumpTo(part.start)
         paint()
       }
-      for (const [glyph, title, target] of [
-        ['corner-down-right', 'Play next', () => currentSection + Number(i > currentSection)],
-        ['arrow-up', 'Move up', () => i - 1],
-        ['arrow-down', 'Move down', () => i + 1],
-      ]) {
-        const button = document.createElement('button')
-        button.innerHTML = icon(glyph)
-        button.title = title
-        button.disabled = !sections[target()]
-        button.onclick = () => reorderSection(i, target())
-        row.append(button)
-      }
+      sectionActions(row, sections, i, () => currentSection, reorderSection)
       sectionList.append(row)
     }
   }
@@ -949,24 +1045,24 @@ function pendingDraft() {
   notice('Apply or revert the draft before changing sections.')
   return true
 }
-function commitSections(next) {
-  if (fullShow) return commitChapters(next)
+function commitSections(next, keepJump = false) {
   jumpTo(next)
-  render()
+  if (fullShow) resetEditor()
+  render(keepJump)
   save()
 }
-function reorderSection(from, to) {
+function reorderSection(from, to, chapter = sectionChapter, keepJump = false) {
   if (from === to || pendingDraft()) return
-  commitSections(moveSection(active(), sectionChapter, from, to, position))
+  commitSections(moveSection(active(), chapter, from, to, position), keepJump)
 }
-enableOrdering(sectionList, reorderSection)
+enableOrdering(sectionList, (from, to) => reorderSection(from, to))
 $('markSection').onclick = () => {
   if (pendingDraft()) return
   const s = active()
   const mark = Number($('seek').value)
   const chapter = sectionChapter
   sectionPanel.hidePopover()
-  if (mark >= preview.end) return notice('Move the guide before the end to mark a section.')
+  if (mark >= songLength(s)) return notice('Move the guide before the end to mark a section.')
   popup(
     'Mark section',
     '<label>Section name<input id="sectionName" placeholder="Verse 1, Chorus, Bridge…" required pattern=".*\\S.*" autofocus></label><p>Marks the reading line from when you opened this dialog.</p>',
@@ -995,15 +1091,89 @@ const showText = $('showText')
 const showTitle = $('showTitle')
 const appliedText = () => (show?.text ?? '').replace(/\r\n?/g, '\n')
 const chapterList = $('chapters')
+const chapterRows = []
+const liveParts = $('liveParts')
+const draftSections = $('draftSections')
+const editor = setupEditor(enableOrdering, icon, save)
+let liveSections = [],
+  liveIndex = -1
+
+function updatePartTimes() {
+  const chapter = chapters[currentChapter]
+  if (!chapter) return
+  for (const [i, part] of liveSections.entries()) {
+    liveParts.children[i].querySelector('time').textContent = clock(
+      ((part.start - chapter.start) * 60) / show.speed,
+    )
+  }
+}
+function moveLivePart(from, to) {
+  reorderSection(from, to, chapters[currentChapter])
+}
+enableOrdering(liveParts, moveLivePart, '.jumpPart', chapterList)
+function renderLiveParts(row, chapter) {
+  liveParts.replaceChildren()
+  liveIndex = -1
+  liveSections = sectionsFor(show, chapter)
+  // A single automatic "Opening" duplicates the song itself.
+  if (liveSections.length === 1 && !liveSections[0].marked && !liveSections[0].cut?.section)
+    liveSections = []
+  row.after(liveParts, draftSections)
+  for (const [i, part] of liveSections.entries()) {
+    const item = document.createElement('div')
+    item.className = 'jumpPart jumpHead'
+    if (liveSections.length > 1) {
+      item.draggable = true
+      item.innerHTML = icon('grip-vertical')
+    }
+    const pick = document.createElement('button')
+    pick.className = 'jumpSection'
+    const label = document.createElement('span')
+    label.textContent = part.title
+    pick.append(label, document.createElement('time'))
+    pick.title = 'Cue ' + part.title
+    pick.onclick = () => {
+      jumpTo(part.start)
+      paint()
+    }
+    item.append(pick)
+    if (liveSections.length > 1)
+      sectionActions(item, liveSections, i, () => liveIndex, moveLivePart)
+    liveParts.append(item)
+  }
+  updatePartTimes()
+}
+function followPart(line) {
+  const index = chapterAt(liveSections, line)
+  if (liveIndex === index) return
+  liveParts.children[liveIndex]?.querySelector('.jumpSection').removeAttribute('aria-current')
+  liveIndex = index
+  const row = liveParts.children[index]
+  row?.querySelector('.jumpSection').setAttribute('aria-current', 'true')
+  liveParts.querySelectorAll('[title="Play next"]').forEach((button, i) => {
+    button.disabled = i === index || i === index + 1
+  })
+  if (!chapterList.matches(':hover,:focus-within')) row?.scrollIntoView({ block: 'nearest' })
+}
 function trackChapter(line) {
   const i = chapterAt(chapters, line)
-  if (i === currentChapter) return
-  chapterList.children[currentChapter]?.classList.remove('active')
+  if (i === currentChapter) return followPart(line)
+  const previous = chapterRows[currentChapter]
+  if (previous) {
+    previous.classList.remove('active')
+    const pick = previous.querySelector('.pick')
+    songJump.attach(pick, false)
+    pick.title = 'Cue ' + chapters[currentChapter].title
+  }
   currentChapter = i
-  const row = chapterList.children[i]
+  const row = chapterRows[i]
   if (!row) return
   row.classList.add('active')
+  songJump.attach(row.querySelector('.pick'))
+  $('current').textContent = chapters[i].title
+  renderLiveParts(row, chapters[i])
   if (!chapterList.matches(':hover, :focus-within')) row.scrollIntoView({ block: 'nearest' })
+  followPart(line)
   $('following').textContent = chapters[i + 1]?.title ?? 'End of show'
   for (const id of ['prev', 'stagePrev']) $(id).disabled = !i
   for (const id of ['next', 'stageNext']) $(id).disabled = i === chapters.length - 1
@@ -1016,6 +1186,9 @@ function cueChapter(i) {
 function renderChapters() {
   $('chapterCount').textContent = chapters.length
   chapterList.replaceChildren()
+  chapterRows.length = 0
+  liveSections = []
+  liveIndex = -1
   const length = show && fullShow ? songLength(show) : 0
   for (const [i, chapter] of chapters.entries()) {
     const row = document.createElement('div')
@@ -1030,12 +1203,17 @@ function renderChapters() {
     row.querySelector('.trackname').textContent = chapter.title
     row.querySelector('.duration').textContent = clock((chapter.length * 60) / show.speed)
     row.querySelector('.pick').title = 'Cue ' + chapter.title
-    row.querySelector('.pick').onclick = () => cueChapter(i)
+    row.querySelector('.pick').onclick = (e) => {
+      if (i === currentChapter) return
+      e.preventDefault()
+      cueChapter(i)
+    }
     row.querySelector('.more').onclick = (e) => chapterMenu(e.currentTarget, i)
     row.oncontextmenu = (e) => {
       e.preventDefault()
       chapterMenu(row, i)
     }
+    chapterRows.push(row)
     chapterList.append(row)
     if (i) {
       const mark = document.createElement('i')
@@ -1044,6 +1222,7 @@ function renderChapters() {
       $('markers').append(mark)
     }
   }
+  chapterList.append(draftSections)
 }
 function chapterMenu(anchor, i) {
   choices(anchor, [
@@ -1058,23 +1237,16 @@ function chapterMenu(anchor, i) {
     ['arrow-down', 'Move down', () => reorderChapter(i, i + 1), i === chapters.length - 1],
   ])
 }
-function commitChapters(next) {
-  jumpTo(next)
-  resetEditor()
-  render()
-  save()
-}
 function reorderChapter(from, to) {
   if (from === to) return
   if (!$('revertShow').disabled) return notice('Apply or revert your draft before moving songs.')
-  commitChapters(moveChapter(show, from, to, position))
+  commitSections(moveChapter(show, from, to, position))
 }
 enableOrdering(chapterList, reorderChapter)
 $('chapterToggle').onclick = () => {
   chapterList.hidden = !chapterList.hidden
   $('chapterToggle').setAttribute('aria-expanded', !chapterList.hidden)
-  if (!chapterList.hidden)
-    chapterList.children[currentChapter]?.scrollIntoView({ block: 'nearest' })
+  if (!chapterList.hidden) chapterRows[currentChapter]?.scrollIntoView({ block: 'nearest' })
 }
 $('addChapter').onclick = () => editChapter()
 function editChapter(index) {
@@ -1111,7 +1283,7 @@ function editChapter(index) {
           notice('Move the guide inside a song to mark a new chapter.')
           return false
         }
-        return commitChapters(position)
+        return commitSections(position)
       }
       const rows = show ? lines(text) : []
       const location = $('chapterLocation')?.value
@@ -1133,9 +1305,10 @@ function editChapter(index) {
         !replace && start <= position && start < rows.length - 1 ? position + 1 : position
       if (!show) show = song(showTitle.value.trim() || 'Untitled show', script)
       else show.text = script
-      commitChapters(next)
+      commitSections(next)
       if (start === rows.length - 1)
         requestAnimationFrame(() => {
+          editor.revealScript()
           showText.focus()
           showText.setSelectionRange(script.length, script.length)
           showText.scrollTop = showText.scrollHeight
@@ -1149,10 +1322,43 @@ function editChapter(index) {
   $('chapterName').select()
 }
 
-function updateEditor() {
+let draftTimer
+function refreshDraftMarkers() {
+  clearTimeout(draftTimer)
+  const text = showText.value
+  const markers = fullShow && text !== appliedText() ? changedMarkers(appliedText(), text) : []
+  for (const host of [draftSections, $('jumpDraft')]) {
+    host.hidden = !markers.length
+    host.replaceChildren()
+    if (!markers.length) continue
+    const label = document.createElement('strong')
+    label.textContent = 'Private draft · Select to edit'
+    host.append(label)
+    for (const marker of markers) {
+      const button = document.createElement('button')
+      button.textContent = marker.name
+      button.title = 'Edit ' + marker.name + ' in the draft'
+      if (marker.song) button.className = 'draftSong'
+      button.onclick = () => {
+        songJump.close()
+        workspace(false)
+        editor.revealScript()
+        selectInEditor(showText, marker.start, marker.length)
+      }
+      host.append(button)
+    }
+  }
+}
+function updateEditor(event) {
   const changed = showText.value !== appliedText()
   const pending = changed || showTitle.value !== (show?.title ?? '')
   const pages = inPageView(show)
+  $('draftBadge').hidden = !pending
+  clearTimeout(draftTimer)
+  if (changed && event?.type === 'input') {
+    // The full-window editor already maintains its own outline. Sync the sidebar when it closes.
+    if (!$('scriptDialog').matches(':modal')) draftTimer = setTimeout(refreshDraftMarkers, 100)
+  } else refreshDraftMarkers()
   $('revertShow').disabled = !pending
   $('applyShow').disabled = !pending || (!showText.value.trim() && !show?.pages)
   $('exportShow').disabled = !show || pending
@@ -1166,19 +1372,21 @@ function updateEditor() {
       ? 'No text detected. Type a transcript here to switch to text.'
       : pages
         ? 'Page and text chapters are separate. Apply edits to switch to text.'
-        : 'Start a song with # and its title. Use [Verse] for cues.'
+        : 'Click a line, then choose a marker. Right-click for more.'
 }
 function resetEditor() {
   showTitle.value = show?.title ?? ''
   showText.value = appliedText()
   updateEditor()
+  editor.reset()
 }
 function textPosition(text) {
   if (inPageView(show)) return (position / preview.end) * lines(text).length
-  return editedPosition(show.text, text, position)
+  return editor.mapPosition(appliedText(), text, position)
 }
 function findLine() {
   workspace(false)
+  editor.revealScript()
   showText.focus()
   if (!show || !showText.value.trim()) return
   const text = showText.value
@@ -1186,34 +1394,13 @@ function findLine() {
   const i = Math.min(rows.length - 1, Math.floor(textPosition(text)))
   const start =
     text.length - text.trimStart().length + rows.slice(0, i).join('\n').length + Number(i > 0)
-  showText.setSelectionRange(start, start + rows[i].length)
-  // Chromium can leave a programmatic selection offscreen. Measure preceding
-  // wrapped lines at the actual editor width, including its scrollbar.
-  const measure = document.createElement('div')
-  const style = getComputedStyle(showText)
-  Object.assign(measure.style, {
-    position: 'fixed',
-    visibility: 'hidden',
-    top: '0',
-    width: showText.clientWidth + 'px',
-    padding: style.padding,
-    font: style.font,
-    letterSpacing: style.letterSpacing,
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'break-word',
-  })
-  measure.textContent = text.slice(0, start)
-  const target = document.createElement('span')
-  target.textContent = '\u200b'
-  measure.append(target)
-  document.body.append(measure)
-  const scroll = target.offsetTop - showText.clientHeight / 3
-  measure.remove()
-  requestAnimationFrame(() => {
-    showText.scrollTop = scroll
-  })
+  selectInEditor(showText, start, rows[i].length)
 }
 showText.oninput = showTitle.oninput = updateEditor
+$('scriptDialog').addEventListener('close', refreshDraftMarkers)
+$('songJump').addEventListener('beforetoggle', (e) => {
+  if (e.newState === 'open' && fullShow) refreshDraftMarkers()
+})
 $('findLine').onclick = findLine
 $('revertShow').onclick = resetEditor
 $('applyShow').title = api.mac ? 'Apply live (⌘ Enter)' : 'Apply live (Ctrl Enter)'
@@ -1229,6 +1416,7 @@ $('applyShow').onclick = () => {
     jumpTo(useText ? next : next * songLength(show))
   }
   show.title = showTitle.value = title
+  editor.reset()
   render()
   save()
 }
@@ -1243,7 +1431,10 @@ function openShow(next, fromCurrent = false) {
     workspace(false)
     render()
     save()
-    if (!show) showText.focus()
+    if (!show) {
+      editor.revealScript()
+      showText.focus()
+    }
   }
   if (!show && !showTitle.value && !showText.value) return load()
   popup(
@@ -1291,7 +1482,11 @@ function edit(s) {
   $('name').value = s?.title || ''
   $('text').value = s?.text || ''
 }
-$('edit').onclick = () => (fullShow ? findLine() : edit(active()))
+$('edit').onclick = () => {
+  if (!fullShow) return edit(active())
+  workspace(false)
+  $('expandScript').click()
+}
 $('pdfView').onclick = () => {
   const s = active()
   const switchView = (useText) => {
@@ -1330,8 +1525,7 @@ function songMenu(anchor, s, i) {
       'Duplicate',
       () => {
         set.songs.splice(i + 1, 0, { ...s, id: crypto.randomUUID(), title: s.title + ' (copy)' })
-        list()
-        save()
+        setChanged()
       },
     ],
     [
@@ -1341,10 +1535,7 @@ function songMenu(anchor, s, i) {
         lastSet = { set: structuredClone(set), selected }
         set.songs.splice(i, 1)
         if (s.id === selected) select((set.songs[i] || set.songs.at(-1))?.id)
-        else {
-          list()
-          save()
-        }
+        else setChanged()
         notice('Song removed. Undo in setlist options.')
       },
     ],
@@ -1383,8 +1574,8 @@ function openSetAsShow(source) {
     return notice(
       'Each song needs text to make a continuous script. Add transcripts for scans or images.',
     )
-  const script = source.songs.map((s) => '# ' + s.title + '\n' + s.text.trim()).join('\n\n')
-  openShow(song(source.title, script, source.songs[0].speed))
+  const text = source.songs.map((s) => '# ' + s.title + '\n' + s.text.trim()).join('\n')
+  openShow(song(source.title, text, source.songs[0].speed))
 }
 function updateBanner() {
   const image = $('bannerImage')
@@ -1500,8 +1691,7 @@ async function importFiles(files) {
     set.songs.push(...additions)
     if (!active()) select(additions[0].id)
     else {
-      list()
-      save()
+      setChanged()
       timeline.scrollTop = timeline.scrollHeight
     }
     const noText = additions.some((s) => s.pages && !s.image && !s.text)
@@ -1525,7 +1715,8 @@ for (const id of ['scripts', 'project'])
 document.ondragover = (e) => e.preventDefault()
 document.ondrop = (e) => {
   e.preventDefault()
-  if (!modal.open && !settings.open && !stage) importFiles([...e.dataTransfer.files])
+  if (!modal.open && !settings.open && !$('scriptDialog').matches(':modal') && !stage)
+    importFiles([...e.dataTransfer.files])
 }
 
 function fillSlider(control) {
@@ -1684,7 +1875,7 @@ function controls() {
   }
 }
 function input(key) {
-  if (settings.open) return
+  if (settings.open || $('scriptDialog').matches(':modal')) return
   if (modal.open) {
     if (!$('bindings')) return
     if (listening) {
@@ -1755,8 +1946,10 @@ $('controls').onclick = () => {
 }
 document.addEventListener('keydown', (e) => {
   if (settings.open) return
-  if (e.target === showText || e.target === showTitle) {
-    if (!e.isComposing && e.code === 'Escape') e.target.blur()
+  if ($('markerMenu').matches(':popover-open')) return
+  if (e.target === showText || e.target === showTitle || e.target === $('editorTitle')) {
+    if (!e.isComposing && e.code === 'Escape' && !$('scriptDialog').matches(':modal'))
+      e.target.blur()
     if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.code === 'Enter') {
       e.preventDefault()
       $('applyShow').click()
@@ -1764,11 +1957,16 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
+  if ($('scriptDialog').matches(':modal')) return
   if ($('composer').matches(':popover-open') || $('screens').matches(':popover-open')) return
-  if (e.code === 'Space' && e.target.matches('#broadcast input[type=checkbox]:focus-visible'))
-    return
+  if (e.code === 'Space' && e.target.matches('input[type=checkbox]:focus-visible')) return
   if (e.code === 'Escape') {
-    if (sectionPanel.matches(':popover-open') || (modal.open && !listening)) return
+    if (
+      sectionPanel.matches(':popover-open') ||
+      $('songJump').matches(':popover-open') ||
+      (modal.open && !listening)
+    )
+      return
     if (listening) {
       e.preventDefault()
       listening = null
@@ -1812,7 +2010,8 @@ document.addEventListener('keydown', (e) => {
 })
 // Mouse clicks must not leave a focused button that consumes the next pedal press.
 document.addEventListener('click', (e) => {
-  if (e.detail && !modal.open) e.target.closest('button,input[type=range],#broadcast input')?.blur()
+  if (e.detail && !modal.open)
+    e.target.closest('button,input[type=range],#broadcast input,#continuous')?.blur()
 })
 try {
   const data = JSON.parse(await api.load())
@@ -1822,6 +2021,7 @@ try {
     if (data.show) show = readSet(data.show).songs[0]
     fullShow = !!data.fullShow
     prefs = { ...prefs, ...data.prefs }
+    editor.restoreLayout(data.editorLayout)
     prefs.arrowColor = data.prefs?.arrowColor ?? prefs.guideColor
     prefs.mirror = !!prefs.mirror
     prefs.flip = !!prefs.flip

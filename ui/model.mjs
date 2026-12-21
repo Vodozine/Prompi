@@ -75,6 +75,21 @@ export function pdfSteps(pages) {
 export const inPageView = (s) => !!s?.pages && !s.useText
 export const songLength = (s) => (inPageView(s) ? pdfSteps(s.pages) : lines(s.text).length)
 
+// The next title occupies the final beat of the outgoing song. Song-local
+// lyric and page positions still start at zero, including after reordering.
+export function continuousSet(songs) {
+  let start = 0
+  return songs.map((song, i) => {
+    const length = songLength(song) + Number(i < songs.length - 1)
+    const content = inPageView(song)
+      ? { pages: song.pages, cuts: song.pageChapters, image: !!song.image }
+      : { text: song.text }
+    const entry = { ...content, title: song.title, start, length }
+    start += length
+    return entry
+  })
+}
+
 function embeddedImage(src) {
   return typeof src === 'string' && /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)
 }

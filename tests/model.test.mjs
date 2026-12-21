@@ -20,9 +20,30 @@ import {
   displayedLine,
   stepDuration,
   songLength,
+  continuousSet,
   editedPosition,
   showFile,
 } from '../ui/model.mjs'
+
+test('continuous set keeps local line numbers and inserts one title step between songs', () => {
+  const pages = [{ width: 640, height: 320, src: 'image' }]
+  const sequence = continuousSet([
+    { title: 'One', text: 'A\nB' },
+    { title: 'Two', pages, image: true, text: 'unused' },
+    { title: 'Three', text: 'C', useText: true, pages },
+  ])
+  assert.deepEqual(
+    sequence.map((s) => [s.start, s.length]),
+    [
+      [0, 3],
+      [3, 13],
+      [16, 1],
+    ],
+  )
+  assert.equal(sequence[1].pages, pages)
+  assert.equal(sequence[1].text, undefined)
+  assert.equal(sequence[2].pages, undefined)
+})
 
 test('live script edits track insertions, removals and replacements around the reading line', () => {
   const script = 'one\ntwo\nthree\nfour'
