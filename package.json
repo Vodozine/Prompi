@@ -1,7 +1,7 @@
 {
   "name": "prompi",
   "productName": "Prompi",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Offline teleprompter and live setlist for solo performers",
   "author": "Prompi contributors",
   "license": "MIT",

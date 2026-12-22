@@ -6,7 +6,133 @@ import { accounts, authorize } from '../desktop/accounts.cjs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { createAssistant } from '../desktop/assistant.cjs'
+import { createAssistant, responseText } from '../desktop/assistant.cjs'
+import { draftShow, formatSong } from '../ui/assistant-actions.mjs'
+import { chaptersFor } from '../ui/chapters.mjs'
+import { demo } from '../ui/model.mjs'
+
+async function chatSession(t, respond) {
+  const assistant = createAssistant({
+    status: () => ({ chatgpt: ['demo'] }),
+    credentials() {
+      assert.ok(respond, 'Unexpected provider access')
+      return { base: 'https://example.invalid', token: 'test' }
+    },
+  })
+  t.after(() => assistant.close())
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const event = respond(JSON.parse(init.body))
+    return new Response('data: ' + JSON.stringify(event) + '\n\n')
+  })
+  const id = await assistant.handle('open', { provider: 'chatgpt', model: 'demo' })
+  return (prompt, project, attachments = []) =>
+    assistant.handle('chat', { id, prompt, project, attachments })
+}
+
+function completed(reply) {
+  const content = [{ type: 'output_text', text: JSON.stringify(reply) }]
+  return { type: 'response.completed', response: { output: [{ content }] } }
+}
+
+test('Full Show shortcut handles long sets locally and checks access and transcripts', async (t) => {
+  const chat = await chatSession(t)
+  const set = demo()
+  set.songs = Array(10).fill(set.songs).flat()
+  set.songs.push({ title: 'Encore', text: 'Repeat\n'.repeat(10000) + 'Last line' })
+  const result = await chat(draftShow, set)
+  assert.equal(result.action, 'show')
+  assert.equal(result.title, set.title)
+  assert.deepEqual(
+    chaptersFor(result).map((c) => c.title),
+    set.songs.map((s) => s.title),
+  )
+  assert.ok(result.text.endsWith(set.songs.at(-1).text))
+  await assert.rejects(chat(draftShow, null), /Allow reading/)
+  await assert.rejects(chat(formatSong, null), /Allow reading/)
+  await assert.rejects(chat(formatSong, { ...set, selected: 'show' }), /Select a song/)
+  await assert.rejects(chat(draftShow, { songs: [] }), /Add songs/)
+  set.songs.push({ title: 'Scan', text: ' ' })
+  await assert.rejects(chat(draftShow, set), /transcript.*Scan/)
+})
+
+test('Cue shortcut sends only selected lines once and preserves original lyrics and cues', async (t) => {
+  const set = { ...demo(), selected: 2, show: { text: 'Private draft' } }
+  const original = '\r\n  Lyric \r\n\r\n[Chorus]\nRepeat\n\nRepeat\n'
+  set.songs[1].text = original
+  const requests = []
+  const chat = await chatSession(t, (body) => {
+    requests.push(body)
+    return completed({
+      cues: [
+        { line: 7, label: 'Chorus' },
+        { line: 2, label: 'Verse 1' },
+        { line: 5, label: 'Chorus' },
+      ],
+      title: 'Other title',
+      number: 1,
+      text: 'Never replace the lyrics',
+    })
+  })
+  const result = await chat(formatSong, set)
+  assert.equal(requests.length, 1)
+  assert.doesNotMatch(JSON.stringify(requests), /Northern Lights|Private draft/)
+  assert.deepEqual(JSON.parse(requests[0].input[0].content).lines[1], [2, '  Lyric '])
+  assert.equal(result.action, 'edit')
+  assert.equal(result.number, 2)
+  assert.equal(result.title, set.songs[1].title)
+  assert.equal(
+    result.text,
+    '\r\n[Verse 1]\r\n  Lyric \r\n\r\n[Chorus]\nRepeat\n\n[Chorus]\r\nRepeat\n',
+  )
+  assert.equal(set.songs[1].text, original)
+})
+
+test('Incomplete responses discard partial output and identify local paragraph cues', async (t) => {
+  const event = {
+    type: 'response.incomplete',
+    response: { incomplete_details: { reason: 'max_output_tokens' } },
+  }
+  const chat = await chatSession(t, () => event)
+  const project = { selected: 1, songs: [{ title: 'Example', text: 'One\n\nTwo' }] }
+  const result = await chat(formatSong, project)
+  assert.match(result.message, /output limit.*local/)
+  assert.equal(result.text, '[Section 1]\nOne\n\n[Section 2]\nTwo')
+  project.songs[0].text = 'One'
+  await assert.rejects(chat(formatSong, project), /output limit/)
+  const error = {
+    type: 'response.failed',
+    response: { error: { code: 'server_error', message: 'private' } },
+  }
+  const stream = new Response('data: ' + JSON.stringify(error) + '\n\n')
+  await assert.rejects(responseText(stream, new AbortController().signal), (e) => {
+    assert.match(e.message, /server_error/)
+    assert.doesNotMatch(e.message, /private|usage/)
+    return true
+  })
+})
+
+test('Cue insertion rejects rewrites, missing lines and multiline labels', async (t) => {
+  const replies = [
+    { action: 'edit', text: 'Replacement' },
+    { cues: [{ line: 3, label: 'Chorus' }] },
+    { cues: [{ line: 1, label: 'Intro]\nReplacement' }] },
+    { cues: [] },
+  ]
+  const chat = await chatSession(t, () => completed(replies.shift()))
+  const project = { selected: 1, songs: [{ title: 'Example', text: 'One' }] }
+  for (let i = 0; i < 3; i++) await assert.rejects(chat(formatSong, project), /invalid/)
+  assert.equal((await chat(formatSong, project)).action, 'answer')
+})
+
+test('Attached files still reach chat and the model can request local setlist assembly', async (t) => {
+  const chat = await chatSession(t, (body) => {
+    assert.match(JSON.stringify(body.input), /notes.txt/)
+    return completed({ action: 'setlist' })
+  })
+  const result = await chat(draftShow, demo(), [{ name: 'notes.txt', text: 'Keep the order' }])
+  assert.equal(result.action, 'show')
+  assert.match(result.text, /# One More Night/)
+})
 
 test('Browser login validates callback state, PKCE, account and granted scope', async (t) => {
   const { publicKey, privateKey } = await generateKeyPair('RS256')

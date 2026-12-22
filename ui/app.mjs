@@ -10,6 +10,7 @@ import {
   editedPosition,
   readSet,
   showFile,
+  setlistText,
   lines,
   inPageView,
   songLength,
@@ -1672,11 +1673,12 @@ function nameSet(fresh = false) {
   }
 }
 function openSetAsShow(source) {
-  if (!source.songs.length || source.songs.some((s) => !s.text.trim()))
-    return notice(
-      'Each song needs text to make a continuous script. Add transcripts for scans or images.',
-    )
-  const text = source.songs.map((s) => '# ' + s.title + '\n' + s.text.trim()).join('\n')
+  let text
+  try {
+    text = setlistText(source.songs)
+  } catch (e) {
+    return notice(e.message)
+  }
   openShow(song(source.title, text, source.songs[0].speed))
 }
 function updateBanner() {
@@ -2251,6 +2253,8 @@ if (api.tablet) {
     apply(change, base) {
       const { title, text, action } = change
       if (action === 'show' || action === 'append') {
+        if (change.fromSetlist && revision !== base.revision)
+          throw Error('The setlist changed. Ask again.')
         if (
           action === 'show' &&
           (base.show.title !== showTitle.value || base.show.text !== showText.value)

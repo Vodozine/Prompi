@@ -145,7 +145,9 @@ For Grok, compare the code in Prompi with the one in your browser before approvi
 
 Open the sparkle button in the desktop toolbar to start a session. Select a model and attach up to five files totaling 12 MB. Supported inputs include text, LRC, Markdown, ChordPro, Prompi projects, images and PDFs of up to 30 pages. Prompi sends text from readable PDFs and page images from scans. Image support depends on the model.
 
-- Sending a message shares it and the attached content with the selected provider. With project access enabled the assistant can request the open setlist, song text and Full Show draft, including unapplied changes. Turn access off for unrelated requests. Switching model or access clears the chat.
+- Send **Turn my setlist into a Full Show draft** unchanged without attachments to assemble the draft locally in setlist order. Each song needs a text transcript.
+- Send **Format the current song with section cues** unchanged without attachments to share only the selected song’s lines with the model. Prompi inserts the suggested labels into a copy of the original lyrics. If the provider fails, Prompi can suggest numbered sections locally using blank lines.
+- Other messages, including edited shortcuts, go to the selected provider with any attachments. With project access enabled the assistant can request the open setlist, song text and Full Show draft, including unapplied changes. Turn access off for unrelated requests. Switching model or access clears the chat.
 - Review proposals before adding or replacing a song. Full Show changes stay private until **Apply live**. Check wording, omissions and repeated sections before a performance.
 - Enter an artist and song title and choose **Find lyrics** to search [LRCLIB](https://lrclib.net/docs). Review the match before adding it to the setlist or appending it to the show draft. Use lyrics you have permission to use.
 - Closing the bubble cancels local requests, clears the conversation and disables assistant tools. It cannot retract information already sent. Paired phone and tablet browsers have no access to the assistant.

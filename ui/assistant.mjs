@@ -1,4 +1,5 @@
 import { readSet } from './model.mjs'
+import { formatSong, draftShow } from './assistant-actions.mjs'
 import { importImage, imageFile } from './images.mjs'
 const $ = (id) => document.getElementById(id)
 const errorText = (e) => e.message.replace(/^Error invoking remote method .*?: Error: /, '')
@@ -219,12 +220,9 @@ export function setupAssistant({ api, icon, project, apply }) {
     element(
       intro,
       'p',
-      'Send shares your message and attachments with the selected provider. Project access includes private show text. Find lyrics searches LRCLIB directly.',
+      'The Full Show shortcut runs locally if sent unchanged without files. Other messages and files go to the provider. Project access includes private show text. Find lyrics searches LRCLIB.',
     )
-    for (const text of [
-      'Format the current song with section cues',
-      'Turn my setlist into a Full Show draft',
-    ]) {
+    for (const text of [formatSong, draftShow]) {
       element(intro, 'button', text).onclick = () => {
         prompt.value = text
         prompt.focus()

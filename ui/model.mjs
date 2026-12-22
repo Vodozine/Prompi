@@ -173,6 +173,14 @@ export function showFile(script) {
   return { version: script.pages ? 2 : 1, mode: 'show', title: script.title, songs: [script] }
 }
 
+export function setlistText(songs) {
+  if (!songs.length) throw Error('Add songs to the setlist first.')
+  const missing = songs.find((s) => !s.text.trim())
+  if (missing)
+    throw Error('Add a text transcript for “' + missing.title + '” before creating a Full Show.')
+  return songs.map((s) => '# ' + s.title + '\n' + s.text.trim()).join('\n')
+}
+
 // Keep the fractional progress through a line. Respect unchanged runs first,
 // then look for the closest matching line between separate edits.
 export function editedPosition(before, after, position) {

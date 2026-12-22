@@ -114,6 +114,54 @@ test(
     )
     await click('#setTab')
     assert.ok(await p.locator('#timeline .trackname:has-text("DEMO")').count())
+    await click('#edit')
+    await p.fill('#text', 'A first line\n\nA second line')
+    await click('#confirm')
+    await app.evaluate(() => {
+      globalThis.requests = []
+      globalThis.fetch = async (_, init) => {
+        globalThis.requests.push(JSON.parse(init.body))
+        const delta = JSON.stringify({
+          cues: [
+            { line: 1, label: 'Verse 1' },
+            { line: 3, label: 'Chorus' },
+          ],
+        })
+        return new Response(
+          'data: ' +
+            JSON.stringify({ type: 'response.output_text.delta', delta }) +
+            '\n\ndata: {"type":"response.completed"}\n\n',
+        )
+      }
+    })
+    await click('#assistantButton')
+    const draft = async () => {
+      await click('.intro button:has-text("Turn my setlist")')
+      await click('#aiSend')
+      await p.waitForSelector('.proposal button:has-text("Replace show draft")')
+    }
+    await draft()
+    assert.match(await p.textContent('.proposal pre'), /# DEMO\nExample line/)
+    assert.equal(await app.evaluate(() => globalThis.requests.length), 0)
+    await click('.intro button:has-text("Format the current song")')
+    await click('#aiSend')
+    await click('.proposal button:has-text("Replace song")')
+    await p.waitForSelector('#aiLog :text("Saved changes")')
+    assert.equal(await app.evaluate(() => globalThis.requests.length), 1)
+    await click('.proposal button:has-text("Replace show draft")')
+    await p.waitForSelector('#aiLog :text("The setlist changed")')
+    await click('#aiClose')
+    await click('#assistantButton')
+    await draft()
+    assert.doesNotMatch(await p.inputValue('#showText'), /A second line/)
+    await click('.proposal button:has-text("Replace show draft")')
+    assert.match(
+      await p.inputValue('#showText'),
+      /\[Verse 1\]\nA first line\n\n\[Chorus\]\nA second line/,
+    )
+    assert.ok(await p.isEnabled('#applyShow'))
+    assert.equal(await app.evaluate(() => globalThis.requests.length), 1)
+    await click('#aiClose')
     await app.evaluate(() => {
       globalThis.fetch = (_, init) =>
         new Promise((resolve, reject) => {
