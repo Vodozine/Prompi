@@ -32,7 +32,7 @@ const outputs = await packager({
     !/^\/node_modules(?:\/jose(?:\/(?:dist(?:\/webapi(?:\/.*)?)?|package\.json|LICENSE\.md))?)?$/.test(
       path,
     ) &&
-    !/^\/(ui(\/|$)|desktop(\/(main|preload|output|output-preload|updates|remote|accounts|assistant)\.cjs|)$|package\.json$|LICENSE$)/.test(
+    !/^\/(ui(\/|$)|desktop(\/(main|preload|output|output-preload|updates|remote|accounts|assistant|media)\.cjs|)$|package\.json$|LICENSE$)/.test(
       path,
     ),
 })

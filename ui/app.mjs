@@ -35,7 +35,10 @@ import {
 
 const $ = (id) => document.getElementById(id)
 const api = window.prompi
-let assistant
+let assistant, visuals, production
+let mediaList = false
+let visualsEnabled = false
+let audioOutput = ''
 let revision = 0
 let displays = { screens: [], target: null }
 document.body.classList.toggle('mac', api.mac)
@@ -48,6 +51,7 @@ const modal = $('modal'),
   timeline = $('timeline'),
   reader = $('reader')
 const preview = createReader(reader)
+const scrub = document.querySelector('footer .scrub')
 const steps = []
 const timestamp = () => performance.timeOrigin + performance.now()
 let set = demo(),
@@ -250,8 +254,9 @@ for (const [panel, anchor] of [
     if (panel === 'screens') api.displays().catch(report)
   })
 }
-api.onOutput(({ screens, target, message }) => {
+api.onOutput(({ screens, target, message, audience = {} }) => {
   displays = { screens, target }
+  visuals?.outputs({ screens, target, audience, message })
   if (message) notice(message, 6000)
   const changed = outputId !== target
   if (changed) {
@@ -283,9 +288,10 @@ api.onOutput(({ screens, target, message }) => {
       bounds.width +
       ' × ' +
       bounds.height +
-      (operator ? ' · Operator' : id === target ? ' · Performer' : ' · Start output')
+      (operator ? ' · Operator' : id === target ? ' · Performer' :
+        Object.values(audience).includes(id) ? ' · Visuals' : ' · Start output')
     b.append(caption)
-    b.disabled = operator || id === target
+    b.disabled = operator || id === target || Object.values(audience).includes(id)
     b.setAttribute('aria-pressed', id === target)
     b.onclick = () => chooseOutput(id)
     $('displayList').append(b)
@@ -299,6 +305,10 @@ async function storeSession() {
       index: index(),
       prefs,
       editorLayout: editor.layout,
+      mediaList,
+      visualsEnabled,
+      audioOutput,
+      production,
       bindings,
       fullShow,
       show: show && showFile(show),
@@ -591,11 +601,15 @@ function songControls(s) {
 }
 function layout() {
   const view = readerPrefs()
-  const operator = api.tablet || outputId !== null
-  const size = api.tablet
-    ? Math.min(view.size, Math.max(22, Math.round(reader.clientWidth / 16)))
-    : view.size
-  preview.layout(operator ? { ...view, size, mirror: false, flip: false, safeArea: 0 } : view)
+  const dashboard = visuals?.dashboard
+  const operator = api.tablet || outputId !== null || dashboard
+  const size = dashboard
+    ? Math.min(view.size, clamp(Math.round(reader.clientWidth / 19), 16, 40))
+    : api.tablet
+      ? Math.min(view.size, Math.max(22, Math.round(reader.clientWidth / 16)))
+      : view.size
+  const arrowSize = dashboard ? Math.min(view.arrowSize, size * 0.6) : view.arrowSize
+  preview.layout(operator ? { ...view, size, arrowSize, mirror: false, flip: false, safeArea: 0 } : view)
   updateGlass()
   $('seek').max = transportEnd()
   paint(false)
@@ -879,6 +893,7 @@ function showBar() {
   }, 1900)
 }
 function setStage(on, notify = true) {
+  if (on) visuals?.close()
   if (on) assistant?.close()
   songJump.close()
   sectionPanel.hidePopover()
@@ -909,23 +924,24 @@ function pop(anchor, html) {
       ? r.bottom + 6
       : Math.max(6, r.top - menu.offsetHeight - 6)) + 'px'
 }
-function choices(anchor, rows) {
-  pop(anchor, '')
+function choices(anchor, rows, target = menu) {
+  target.replaceChildren()
   for (const [glyph, name, callback, disabled] of rows) {
     const b = document.createElement('button')
     b.innerHTML = icon(glyph) + name
     if (glyph === 'trash-2') b.className = 'danger'
     b.disabled = !!disabled
     b.onclick = () => {
-      menu.hidePopover()
+      target.hidePopover()
       callback()
     }
-    menu.append(b)
+    target.append(b)
   }
+  target.showPopover()
   // Position using the populated menu dimensions.
   const r = anchor.getBoundingClientRect()
-  menu.style.top = clamp(r.bottom + 4, 8, innerHeight - menu.offsetHeight - 8) + 'px'
-  menu.style.left = clamp(r.right - menu.offsetWidth, 8, innerWidth - menu.offsetWidth - 8) + 'px'
+  target.style.top = clamp(r.bottom + 4, 8, innerHeight - target.offsetHeight - 8) + 'px'
+  target.style.left = clamp(r.right - target.offsetWidth, 8, innerWidth - target.offsetWidth - 8) + 'px'
 }
 const settings = $('preferences')
 function settingsPage(id) {
@@ -988,6 +1004,10 @@ updateButton.onclick = async () => {
   if (updating) return
   if (outputId !== null || stage || playing) {
     $('updateStatus').textContent = 'Stop playback and presenter output before updating.'
+    return
+  }
+  if (visuals?.active) {
+    $('updateStatus').textContent = 'Stop stage playback and disconnect visual outputs before updating.'
     return
   }
   updating = true
@@ -2048,6 +2068,8 @@ function bindingSettings(host) {
     }
 }
 document.addEventListener('keydown', (e) => {
+  if (visuals?.open && (!visuals.dashboard || e.code === 'Escape' ||
+    e.target.closest('select, textarea, input:not([type=range]), :popover-open'))) return
   if (e.target.closest('#assistantPanel')) return
   if (settings.open) {
     if (
@@ -2137,6 +2159,10 @@ try {
     fullShow = !!data.fullShow
     prefs = { ...prefs, ...data.prefs }
     editor.restoreLayout(data.editorLayout)
+    production = data.production
+    mediaList = data.mediaList === true
+    visualsEnabled = data.visualsEnabled ?? !!production?.clips?.length
+    if (typeof data.audioOutput === 'string') audioOutput = data.audioOutput
     prefs.arrowColor = data.prefs?.arrowColor ?? prefs.guideColor
     prefs.mirror = !!prefs.mirror
     prefs.flip = !!prefs.flip
@@ -2239,6 +2265,149 @@ if (api.tablet) {
   })
 } else {
   const { validateChanges } = await import('./remote-host.mjs')
+  const { setupVisuals } = await import('./visuals.mjs')
+  const enableVisuals = $('enableVisuals')
+  $('visualSettings').hidden = false
+  enableVisuals.checked = visualsEnabled
+  enableVisuals.onchange = () => {
+    if (!enableVisuals.checked && visuals.active) {
+      enableVisuals.checked = true
+      notice('Stop stage playback and disconnect visual outputs before hiding the controls.')
+      return
+    }
+    visualsEnabled = enableVisuals.checked
+    visuals.showControls(visualsEnabled)
+    saveLocal()
+  }
+
+  // Song cue IDs survive setlist reordering and the new playback IDs assigned on import.
+  function visualKey(item, title, occurrence) {
+    item.visualKey ??= songId()
+    return title === undefined ? item.visualKey : item.visualKey + ':' + title + ':' + occurrence
+  }
+  function promptSongs() {
+    const items = set.songs.map((item, i) => ({
+      key: visualKey(item),
+      title: item.title,
+      i,
+      start: 0,
+      fullShow: false,
+    }))
+    const counts = new Map()
+    for (const [i, chapter] of (fullShow ? chapters : chaptersFor(show)).entries()) {
+      const { title, start } = chapter
+      const occurrence = counts.get(title) || 0
+      counts.set(title, occurrence + 1)
+      items.push({ key: visualKey(show, title, occurrence), title, i, start, fullShow: true })
+    }
+    return items
+  }
+  visuals = setupVisuals({
+    warn: (message) => notice(message, 6500),
+    api,
+    icon,
+    clock,
+    run,
+    enableOrdering,
+    choices,
+    visualsEnabled,
+    get audioOutput() {
+      return audioOutput
+    },
+    setAudioOutput(id) {
+      audioOutput = id
+      saveLocal()
+    },
+    promptSongs,
+    startSong(key) {
+      const matches = promptSongs().filter((s) => s.key === key)
+      if (matches.length !== 1) return false
+      const target = matches[0]
+      const change = { fullShow: target.fullShow, position: target.start }
+      if (!target.fullShow) change.index = target.i
+      if (!applyRemote(change)) return false
+      api.queue?.(change)
+      play(true)
+      saveLocal()
+      return true
+    },
+    mediaList,
+    setMediaList(on) {
+      mediaList = on
+      saveLocal()
+    },
+    production,
+    dockReader(slot) {
+      // Keep the same reader, scrubber and playback clock in both operator views.
+      if (slot) slot.append(reader, scrub)
+      else {
+        const footer = document.querySelector('main > footer')
+        footer.before(reader)
+        footer.prepend(scrub)
+      }
+      layout()
+    },
+    blankLyrics() {
+      if (outputId !== null) $('blackout').click()
+    },
+    save(next) {
+      production = next
+      saveLocal()
+    },
+    transport() {
+      const i = fullShow ? currentChapter : index()
+      const songs = fullShow ? chapters : set.songs
+      const item = active()
+      let key = ''
+      if (item && songs[i]) {
+        const title = songs[i].title
+        key = fullShow
+          ? visualKey(item, title, chapters.slice(0, i).filter((c) => c.title === title).length)
+          : visualKey(item)
+      }
+      const row = Math.floor(Number($('seek').value)) + (entry?.start ?? 0)
+      return {
+        i,
+        key,
+        playing,
+        black,
+        rate: $('speed').textContent,
+        message: performerMessage,
+        title: fullShow ? show?.title || 'Full Show' : set.title,
+        titles: songs.map((s) => s.title),
+        line: inPageView(item) ? 'Page view' : $('lyrics').children[row]?.textContent || '',
+      }
+    },
+    select(i) {
+      if (fullShow) cueChapter(i)
+      else if (set.songs[i]) select(set.songs[i].id)
+    },
+    snapshot() {
+      if (!$('revertShow').disabled) throw Error('Apply or revert the Full Show draft first.')
+      return { ...documents(), index: index(), fullShow }
+    },
+    canOpen() {
+      if (playing || outputId !== null)
+        throw Error('Pause the prompter and stop performer output before opening a show.')
+      if (!$('revertShow').disabled) throw Error('Apply or revert the Full Show draft first.')
+    },
+    restore(data) {
+      const next = readSet(data.set)
+      const script = data.show ? readSet(data.show).songs[0] : undefined
+      set = next
+      show = script
+      selected = (set.songs[data.index] || set.songs[0])?.id
+      lastSet = null
+      production = data.production
+      fullShow = !!data.fullShow
+      showPosition = setPosition = 0
+      jumpTo(0)
+      resetEditor()
+      workspace(false)
+      render()
+      save()
+    },
+  })
   const { setupAssistant } = await import('./assistant.mjs')
   assistant = setupAssistant({
     api,

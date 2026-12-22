@@ -5,6 +5,8 @@ dist/
 Thumbs.db
 *.log
 *.prompi
+*.prompishow
+*.prompilink
 test-results/
 .env*
 ui/assets/

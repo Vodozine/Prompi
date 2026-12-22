@@ -6,6 +6,7 @@ fs.mkdirSync(out, { recursive: true })
 for (const name of ['logo.svg', 'wordmark.svg', 'icon.png'])
   fs.copyFileSync(path.join(__dirname, '../website/images', name), path.join(out, name))
 const icons = `play pause skip-forward skip-back chevron-down chevron-up plus minus
+  clapperboard film image volume-2 volume-x arrow-left arrow-right repeat square layout-grid hard-drive
   grip-vertical ellipsis pencil folder-open file-plus-2 folder-plus upload download sparkles paperclip send
   list-music keyboard maximize minimize flip-horizontal-2 type x trash-2 copy
   arrow-up arrow-down check gauge rotate-ccw panel-left sliders-horizontal

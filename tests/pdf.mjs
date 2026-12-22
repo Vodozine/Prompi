@@ -89,6 +89,16 @@ test(
     const second = page.locator('#lyrics img').last()
     const before = await first.boundingBox()
     assert.ok(Math.abs(before.y + before.height - (await second.boundingBox()).y) < 1)
+    await page.fill('#seek', '2.5')
+    await click('#settings')
+    await page.check('#enableVisuals')
+    await click('#settingsClose')
+    await click('#dashboard')
+    await page.waitForSelector('#vsReader #lyrics.pages img')
+    assert.equal(await page.inputValue('#seek'), '2.5')
+    await click('#vsClose')
+    assert.equal(await page.inputValue('footer #seek'), '2.5')
+    await page.fill('#seek', '0')
     let output
     if (process.env.PROMPI_CHECK_OUTPUT) {
       await click('#output')

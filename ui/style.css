@@ -447,6 +447,14 @@ header button {
 #pairedDevices button:hover {
   background: #ff77772e;
 }
+#visualSettings label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  font-weight: 600;
+}
+#visualSettings,
 #remoteSettings,
 .software {
   margin-top: 18px;
@@ -2214,12 +2222,14 @@ body.stage {
   border-radius: 10px;
 }
 #menu,
+#vsMediaMenu,
 #markerMenu,
 #songJump,
 #sectionPanel,
 dialog,
 #toast,
 #screens,
+#vsOutputPanel,
 #composer,
 #stagebar {
   background: linear-gradient(140deg, #33363df2, #27292ff2);
@@ -2292,13 +2302,13 @@ body:not(.stage, .collapsed) #sectionPanel {
   margin: 9px 7px 3px;
   font-size: 12px;
 }
-#menu {
+#menu, #visuals #vsMediaMenu {
   margin: 0;
   padding: 6px;
   min-width: 190px;
   max-height: 94vh;
 }
-#menu button {
+#menu button, #visuals #vsMediaMenu button {
   justify-content: start;
   width: 100%;
   font-size: 13px;
@@ -2454,7 +2464,7 @@ input[type='checkbox']:checked::before {
   background: var(--chrome);
   box-shadow: var(--bevel);
 }
-#menu button:hover {
+#menu button:hover, #visuals #vsMediaMenu button:hover {
   background: #187af1;
   color: white;
 }

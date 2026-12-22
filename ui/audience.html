@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'"
+    />
+    <title>Prompi! — Visuals</title>
+    <style>
+      body {
+        margin: 0;
+        background: black;
+        overflow: hidden;
+        cursor: none;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <script type="module" src="audience.mjs"></script>
+  </body>
+</html>

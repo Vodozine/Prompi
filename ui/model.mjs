@@ -99,6 +99,9 @@ function embeddedImage(src) {
 
 function restoreSong(s) {
   const item = song(s.title, s.text, s.speed)
+  // Cue references travel with a song. Playback IDs are still generated locally.
+  if (typeof s.visualKey === 'string' && /^[a-f0-9-]{36}$/.test(s.visualKey))
+    item.visualKey = s.visualKey
   if (!('pages' in s)) return item
   if (!Array.isArray(s.pages) || !s.pages.length) throw Error('Invalid PDF pages.')
   item.pages = s.pages.map((page) => {

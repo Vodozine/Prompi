@@ -14,6 +14,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 const createOutput = require('./output.cjs')
+const { createMedia } = require('./media.cjs')
 const { createRemote } = require('./remote.cjs')
 const remote = createRemote((id, data) => main.webContents.send('remote-request', id, data))
 const { accounts } = require('./accounts.cjs')
@@ -61,6 +62,7 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required',
     },
   })
   output = createOutput(main, (on) => {
@@ -102,7 +104,7 @@ app.whenReady().then(() => {
     contents && contents === main?.webContents && contents.getURL() === page
   // Chromium can request midiSysex even for requestMIDIAccess({ sysex: false }).
   const allow = (contents, permission) =>
-    !!trusted(contents) && (permission === 'midi' || permission === 'midiSysex')
+    !!trusted(contents) && ['midi', 'midiSysex', 'speaker-selection'].includes(permission)
   session.defaultSession.setPermissionCheckHandler(allow)
   session.defaultSession.setPermissionRequestHandler((contents, permission, reply) =>
     reply(allow(contents, permission)),
@@ -130,6 +132,9 @@ app.whenReady().then(() => {
   })
   handle('stage', (on) => main.setFullScreen(on))
   handle('displays', () => output.status())
+  handle('media', createMedia(() => main, app.getPath('userData'), dialog, write))
+  handle('audience', (key, id) => output.audience(key, id))
+  handle('visual-sync', (frames) => output.visuals(frames))
   handle('output', (id) => output.start(id))
   handle('sync', (data) => output.sync(data))
   handle('awake', awake)

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
 const invoke =
   (channel) =>
   (...args) =>
@@ -20,6 +20,16 @@ contextBridge.exposeInMainWorld('prompi', {
   remoteReply: invoke('remote-reply'),
   onRemote: (fn) => ipcRenderer.on('remote-request', (_, id, data) => fn(id, data)),
   displays: invoke('displays'),
+  media: invoke('media'),
+  dropMedia: (files) =>
+    ipcRenderer.invoke(
+      'media',
+      'drop',
+      files.map((file) => webUtils.getPathForFile(file)),
+    ),
+  audience: invoke('audience'),
+  visuals: invoke('visual-sync'),
+  onPlayback: (fn) => ipcRenderer.on('visual-health', (_, key, id, state) => fn(key, id, state)),
   output: invoke('output'),
   sync: invoke('sync'),
   onOutput: (fn) => {

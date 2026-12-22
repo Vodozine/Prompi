@@ -162,6 +162,7 @@
           <nav id="nav" aria-label="Main">
             <a href="#overview" aria-current="location">Overview</a>
             <a href="#workflows">Workflows</a>
+            <a href="#preview">Stage visuals</a>
             <a href="#broadcast">TV &amp; Broadcast</a>
             <a href="#demo">Live demo</a>
             <a href="#faq">FAQ</a>
@@ -248,8 +249,30 @@
         </div>
       </section>
       <section class="wrap feature" id="preview" aria-labelledby="preview-title">
-        <div class="kicker">Development preview</div>
-        <h2 id="preview-title">Coming after <em>0.6.0.</em></h2>
+        <div class="kicker">Prompi 0.8.0 · Development preview</div>
+        <h2 id="preview-title">One desk. <em>Two views.</em></h2>
+        <div class="preview-grid stage-tour">
+          <article>
+            <h3>Lyrics for the singer. Visuals for the room.</h3>
+            <p>Keep the prompter on its own, or turn on Visuals and Dashboard in Settings.
+              Cue a video in silent Preview. Press <strong>Go Live</strong> to start the video and its linked lyrics together.
+              The lyrics then scroll at the song’s own speed.</p>
+            <div class="preview-options" role="group" aria-label="Stage screenshots">
+              <button aria-pressed="true">Dashboard</button>
+              <button aria-pressed="false">Visuals</button>
+              <button aria-pressed="false">Screen layout</button>
+            </div>
+            <button class="preview-image" aria-label="Enlarge Dashboard screenshot">
+              <img loading="lazy" src="images/dashboard.png" alt="Dashboard with scrolling Northern Lights lyrics, a visual in Preview, the live video, two virtual screens and three audio faders" />
+              <img loading="lazy" hidden src="images/visuals.png" alt="Visuals with a thumbnail library, silent Preview and Live monitors, audio output and mixer" />
+              <img loading="lazy" hidden src="images/stage-layout.png" alt="Screen layout showing a panoramic concert scene across stage left, rear wall and stage right" />
+              <i data-icon="maximize-2"></i>
+            </button>
+            <p class="preview-note">Rehearse on one laptop. At the venue, assign the lyrics and audience screens separately.
+              Prompi checks each connected screen before switching clips. You can change the music, fade the video sound or black out the screens independently.
+              These features are in the 0.8.0 test build. Public downloads are still 0.6.0.</p>
+          </article>
+        </div>
         <div class="preview-grid">
           <article>
             <h3>Run the show from the room</h3>

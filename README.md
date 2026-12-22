@@ -15,9 +15,15 @@ An offline desktop teleprompter for live sets on macOS and Windows. Queue a requ
 
 [Watch the animated tour](https://vodozine.github.io/Prompi/website/#workflows) · [See the full-window editor](website/images/editor.png)
 
-### In development on master
+### Test build · 0.8.0
 
-The [phone and tablet remote](#control-prompi-from-a-phone-or-tablet), [desktop assistant](#settings-and-show-assistant) and combined Settings page are available in the source on this branch. The 0.6.0 installers below predate these changes. [Preview the new screens](https://vodozine.github.io/Prompi/website/#preview).
+The optional [stage controls](#stage-visuals-and-music) put scrolling lyrics, video cues, audience screens and audio on one dashboard. Prompi still opens as a teleprompter. The [phone and tablet remote](#control-prompi-from-a-phone-or-tablet) and [desktop assistant](#settings-and-show-assistant) are also in this build. The public 0.6.0 downloads below predate these features.
+
+[![Dashboard with scrolling lyrics, media list, Preview, Live, virtual stage and audio mixer](website/images/dashboard.png)](https://vodozine.github.io/Prompi/website/#preview)
+
+| Visuals with thumbnail cues | Panoramic screen layout |
+| --- | --- |
+| [![Visuals with separate Preview and Live monitors](website/images/visuals.png)](website/images/visuals.png) | [![One scene across three virtual screens](website/images/stage-layout.png)](website/images/stage-layout.png) |
 
 ## Download Prompi 0.6.0
 
@@ -113,6 +119,41 @@ The Mirror button toggles left and right without changing the vertical flip. If 
 
 The correction covers text, PDF pages, the reading guide and messages as a single picture. With **Output** live, only the performer's display changes. Otherwise it applies to the local reader and Stage Mode. Playback direction and pedal assignments stay the same.
 
+## Stage visuals and music
+
+Prompi opens in **Prompter**. To use video and music, turn on **Show Visuals and Dashboard** in **Settings → General**. This toolbar preference stays on this computer. New profiles start with it off. Existing profiles with media keep the shortcuts visible.
+
+For a live show, open **Dashboard** beside Stage Mode or in the Visuals toolbar. The left side shows the moving script, playback controls and media. The center shows Preview, Live and the stage screens, with audio controls on the right. Switching views keeps the show running. The dashboard stays upright even when the performer feed is mirrored.
+
+**Blank lyrics** affects only the performer display. **Blackout videos** covers all audience screens and fades video sound. Music keeps playing. The top bar shows whether lyrics are local, live or blank. **Preview only** above the virtual stage means no audience display is connected.
+
+Open **Visuals** beside the logo. On one computer screen you can prepare the whole stage, preview clips, play music and rehearse cues. Returning to **Prompter** keeps playback running.
+
+In **Visuals** or **Dashboard**, use **Audio output** to send the master mix to the system default, speakers, HDMI display or audio interface. **Test** plays a brief tone through the master fader. The output choice stays on this computer. If a selected device disappears, Prompi marks it unavailable and disconnects the mix until it returns or you choose another output.
+
+New shows play sound from the **Main** group. Existing shows keep their saved **Video sound** choice. If it is off, **Enable** turns on sound for the selected group. Only one group's live video can be heard alongside the music track. Preview stays silent.
+
+Picking another music track during playback queues it. Press **Switch** to start the replacement, or cancel to discard the choice. The current track keeps playing if the replacement cannot start. Selecting the same track preserves its position.
+
+**Before doors open**, try a cue on each physical screen. **Cut** and **Go Live** wait for every connected output in the selected group to load its preview. A warning names the screen and clip if an output fails or stops responding. Check the file and reselect it to retry. Prompi can check its output windows, but only a person in the room can confirm the projector input and audible sound.
+
+In **Visuals** or **Dashboard**, switch Media to **List** to drag clips into show order. You can also use Alt + Up or Down, or the row menu. Switch back to **Thumbnails** for quick picks. Both views share the saved order. Moving a row leaves Live, Preview and saved song cues alone.
+
+**Cue next** loads the visual after the live one into Preview, skipping music. To change the running order mid-show, right-click a visual and choose **Play next** to move it after the live clip and prepare it. Use **Go Live** or **Cut** when you want the audience to see it.
+
+For a singer performing with a backing video, select the video in **Visuals** and choose a setlist song or applied Full Show chapter under **Start lyrics**. Select the screen group under **Video sound** if the audience should hear the soundtrack. Preview is silent and leaves the prompter alone. **Go Live**, **Cut** and restarting the live video start the linked lyrics when playback begins. Videos held paused in blackout wait until playback starts.
+
+The prompter scrolls at its saved speed. Rehearse the timing, including any instrumental intro. Pausing, seeking or looping the video leaves the prompter independent after the start. Choose **Off** to remove the link. **Save cue** works in the other direction and prepares a visual when you select a song.
+
+1. **Add files** or drop local videos, images and music into the desk. Select a visual for silent **Preview**. Choose its framing, ending and playback during blackout.
+2. Open **Screen layout** to add, name and drag screens. A group can repeat the same picture or show a **Panorama** across its screens. Include any physical gaps in the layout. **+ Group** moves the selected screen into a new group with independent playback.
+3. Pick a song and group and use **Save cue**. Changing songs loads the cue into Preview. A manual pick stays ready until you go live or resume following. **Cut** switches immediately. **Go Live** fades to the selected preview. **Go Live (All)** switches all groups with prepared previews together.
+4. Select a music track and press its play button. **Video sound** enables one live group's soundtrack alongside the music. Use the silver faders to balance them and the red **Master** fader for the combined output. The readouts show gain in dB. Hover for the percentage. The meters show signal peaks after each fader. **Blackout** fades the affected video's sound while music continues. **Mute all** silences both.
+5. At the venue, extend the desktop. Choose the performer display under **TV**. In **Screen layout**, select an audience screen and click **Choose monitor** under **Video output**. Each monitor shows its resolution and role. Select a free monitor to start output. To release it, click its name and choose **Stop output**. A monitor already showing lyrics must first be released in the prompter's **Output** menu.
+6. Test the actual clips and displays together. Each output decodes its own picture and corrects timing in software, so frame-perfect synchronization is not guaranteed.
+
+Prompi autosaves the working layout locally. **Save linked** keeps a small show file that references this computer's media library. **Export portable** includes the setlist, applied Full Show, media, cues, layout and mixer levels. Apply or revert private script edits before exporting. Use **Open show** on the other computer to unpack the media into its local library. Physical display connections stay local and start disconnected. Regular setlist and Full Show exports still save only the selected document.
+
 ## Run a show backstage
 
 Extend the desktop across two monitors. Keep Prompi on the operator's monitor, open **Output** and select the performer's display. The operator screen is unavailable as a destination. The output starts immediately with the current song and position.
@@ -202,6 +243,7 @@ Versions through 0.3.0 need one manual upgrade to get Settings. The updater chec
 Use Node.js 24 with npm on Windows or macOS. From the project root run `npm ci` and `npm start`. The first run may download the pinned Electron runtime. The install hook collects Inter, Lucide icons and their licenses from the locked dependencies. The app uses local assets and requires no account or network during a performance.
 
 - `npm test` exercises setlists, controller mappings and the update flow with local test data. It never runs an installer.
+- `npm run test:visuals` exercises the dashboard, stage screens, mixer, playback failures, song links and portable export with temporary media and muted audio.
 - `npm run test:assistant` tests desktop settings and the assistant against simulated providers with a temporary user profile.
 - `npm run test:remote` briefly starts the local server with a disposable profile and pairs two touch browsers. It needs a private IPv4 network and Edge on Windows or Playwright Chromium on macOS.
 - `npm run test:desktop` drives Electron with Playwright and a temporary profile. Set `PROMPI_CHECK_MIDI=1` to include local MIDI access. Set `PROMPI_BINARY` to the packaged executable to test that copy.
